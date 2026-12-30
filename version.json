@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "py_url": "https://raw.githubusercontent.com/Seu1k2/pixel-gp/main/pixel_gp.py",
   "exe_url": "https://github.com/Seu1k2/pixel-gp/releases/latest/download/PixelGP.exe",
-  "notes": "실제 F1 일정 연동(시청 파티·방학 모드), 집중 모드 머그컵, 생일 케이크, 친구 리그 숨김"
+  "notes": "메뉴·설정 창 정리 (탭), 커서 반응·F1 연동 끄기 설정 추가"
 }

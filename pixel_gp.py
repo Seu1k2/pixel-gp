@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -121,6 +121,8 @@ DEFAULT_SETTINGS = {
     "csv": True,                  # 레이스 기록 CSV 저장
     "garage": True,               # 개러지 보이기
     "focus": False,
+    "cursor": True,               # 커서 반응 (머리 위 간지럼, 베프가 커서 따라오기)
+    "f1": True,                   # 실제 F1 일정 받아오기
     "cake_day": "",               # 생일 케이크를 이미 받은 날 (하루 한 번)               # 집중 모드: 메인 드라이버가 왼쪽 아래 책상에서 컴퓨터
     "events": "보통",             # 랜덤 이벤트 빈도: 자주 / 보통 / 가끔 / 끄기
     "pit_spot": 0.93,             # 피트 위치 (한 바퀴 중 비율, 0.93 = 체커기 조금 앞)
@@ -2683,86 +2685,101 @@ class App:
         self.hud_text = []
 
     def build_menu(self, clicked=None):
+        """오른쪽 클릭 메뉴: 자주 하는 '행동'만. 켜기/끄기 설정은 설정 창으로"""
         cr = self.career
         m = tk.Menu(self.root, tearoff=0)
         self.menu = m
-        if clicked is not None and clicked != self.race.player_idx:
-            d = self.drivers[clicked]
-            m.add_command(label=f"{d['code']} {d['name']} · {d['team']}", state="disabled")
-            m.add_separator()
-
-        # 커리어
-        m.add_command(label="커리어 보기", command=self.show_career)
-        if cr["offers"]:
-            om = tk.Menu(m, tearoff=0)
-            rank = team_rank(cr)
-            for t in cr["offers"]:
-                om.add_command(label=f"{TEAMS[t][0]}  (머신 {rank[t] + 1}위)  이적하기",
-                               command=lambda t=t: self.transfer(t))
-            om.add_separator()
-            om.add_command(label="전부 거절하고 잔류", command=self.decline_offers)
-            m.add_cascade(label=f"이적 오퍼 ({len(cr['offers'])}) !", menu=om)
-        if cr["races"] == 0:
-            tm = tk.Menu(m, tearoff=0)
-            rank = team_rank(cr)
-            for t in range(len(TEAMS)):
-                tm.add_command(label=f"{TEAMS[t][0]}  (머신 {rank[t] + 1}위)",
-                               command=lambda t=t: self.transfer(t, free=True))
-            m.add_cascade(label="데뷔 팀 고르기 (첫 레이스 전까지만)", menu=tm)
-
-        m.add_command(label=f"능력치 올리기... (포인트 {cr['sp']})", command=self.open_stats)
-
-        if clicked is not None:
-            m.add_cascade(label=f"이 드라이버 꾸미기 ({self.drivers[clicked]['code']})",
-                          menu=self.custom_menu(m, clicked))
-        m.add_cascade(label="내 드라이버 꾸미기", menu=self.custom_menu(m, self.race.player_idx))
-        allm = tk.Menu(m, tearoff=0)
-        for i, d in enumerate(self.drivers):
-            me = "  (나)" if i == self.race.player_idx else ""
-            allm.add_cascade(label=f"{d['code']}  {d['name']}  · {d['team']}{me}", menu=self.custom_menu(allm, i))
-        m.add_cascade(label="모든 드라이버 꾸미기", menu=allm)
+        who = clicked if clicked is not None else self.race.player_idx
+        d = self.drivers[who]
+        me = "  (나)" if who == self.race.player_idx else ""
+        m.add_command(label=f"{d['code']}  {d['name']} · {d['team']}{me}", state="disabled")
         m.add_separator()
+        if self.race.t < self.invite_until and not self.racing_on:
+            left = int(self.invite_until - self.race.t)
+            m.add_command(label=f"★ 이벤트 레이스 참가! (XP 2배, {left}초 남음)", command=self.join_event_race)
+
+        # 모드
+        self.racing_var = tk.BooleanVar(value=self.racing_on)
+        m.add_checkbutton(label="레이싱 모드", variable=self.racing_var, command=self.toggle_racing)
+        self.focus_var = tk.BooleanVar(value=bool(self.settings.get("focus")))
+        m.add_checkbutton(label="집중 모드 (책상에서 같이 컴퓨터)", variable=self.focus_var, command=self.toggle_focus,
+                          state="disabled" if self.racing_on else "normal")
 
         sn = tk.Menu(m, tearoff=0)
         sn.add_command(label="간식 주기 모드 끄기" if self.feed_mode else "간식 주기 모드 켜기 (클릭한 곳에 떨어짐)",
                        command=self.toggle_feed)
         sn.add_separator()
         for k, (name, _rows, _p) in SNACKS.items():
-            sn.add_command(label=name, command=lambda k=k: self.drop_snack(k))
+            sn.add_command(label=f"{name} (커서 위치에)", command=lambda k=k: self.drop_snack(k))
         sn.add_separator()
         sn.add_command(label="간식 왕창 (5개)", command=lambda: [self.drop_snack() for _ in range(5)])
-        m.add_cascade(label="간식 주기 (커서 위치에 떨어짐)", menu=sn, state="disabled" if self.racing_on else "normal")
-        if self.race.t < self.invite_until and not self.racing_on:
-            left = int(self.invite_until - self.race.t)
-            m.insert_command(0, label=f"★ 이벤트 레이스 참가! (XP 2배, {left}초 남음)", command=self.join_event_race)
-        m.add_command(label="애정도 · 관계 · 기분 보기", command=self.show_bond)
-        m.add_command(label="이벤트 도감", command=self.show_dex)
-        m.add_command(label="집중 모드 끄기" if self.settings.get("focus") else
-                      "집중 모드 켜기 (메인 드라이버가 책상에서 컴퓨터)", command=self.toggle_focus,
-                      state="disabled" if self.racing_on else "normal")
+        m.add_cascade(label="간식", menu=sn, state="disabled" if self.racing_on else "normal")
+
+        gm = tk.Menu(m, tearoff=0)
         if self.settings["garage"]:
-            m.add_command(label="모두 개러지로 들여보내기 (화면 정리)", command=self.send_everyone_home)
-            m.add_command(label="개러지에서 모두 나오기", command=self.call_everyone_out)
-            m.add_command(label="개러지 숨기기", command=lambda: self.set_garage(False))
+            gm.add_command(label="모두 개러지로 들여보내기 (화면 정리)", command=self.send_everyone_home)
+            gm.add_command(label="개러지에서 모두 나오기", command=self.call_everyone_out)
+            gm.add_separator()
+            gm.add_command(label="개러지 숨기기", command=lambda: self.set_garage(False))
         else:
-            m.add_command(label="개러지 꺼내기", command=lambda: self.set_garage(True))
-        m.add_command(label="내 생일 설정...", command=self.open_birthday)
-        self.sound_var = tk.BooleanVar(value=self.bond.get("sound", True))
-        m.add_checkbutton(label="효과음", variable=self.sound_var, command=self.toggle_sound)
+            gm.add_command(label="개러지 꺼내기", command=lambda: self.set_garage(True))
+        m.add_cascade(label="개러지", menu=gm)
         m.add_separator()
 
-        self.racing_var = tk.BooleanVar(value=self.racing_on)
-        m.add_checkbutton(label="레이싱 모드", variable=self.racing_var, command=self.toggle_racing)
-        m.add_command(label="순위판 보이기/숨기기", command=self.toggle_hud)
-        self.rain_var = tk.BooleanVar(value=self.race.rain_enabled)
-        m.add_checkbutton(label="비 이벤트", variable=self.rain_var, command=self.toggle_rain)
-        m.add_command(label="이번 라운드 다시 시작", command=self.restart_round)
-        m.add_command(label="시즌 처음부터 (포인트만 초기화)", command=self.reset_season)
-        hk = self.settings["hotkey"]
-        m.add_command(label="숨기기" + (f"  (다시 보이기: {hk})" if hk != "끄기" else "  (1분 뒤 자동으로 다시 보임)"),
-                      command=self.toggle_hidden if hk != "끄기" else self.hide_for_a_minute)
-        m.add_command(label="1분 숨기기", command=self.hide_for_a_minute)
-        m.add_separator()
+        # 커리어
+        cm = tk.Menu(m, tearoff=0)
+        cm.add_command(label="커리어 보기", command=self.show_career)
+        cm.add_command(label=f"능력치 올리기... (포인트 {cr['sp']})", command=self.open_stats)
+        if cr["offers"]:
+            om = tk.Menu(cm, tearoff=0)
+            rank = team_rank(cr)
+            for t in cr["offers"]:
+                om.add_command(label=f"{TEAMS[t][0]}  (머신 {rank[t] + 1}위)  이적하기",
+                               command=lambda t=t: self.transfer(t))
+            om.add_separator()
+            om.add_command(label="전부 거절하고 잔류", command=self.decline_offers)
+            cm.add_cascade(label=f"이적 오퍼 ({len(cr['offers'])}) !", menu=om)
+        if cr["races"] == 0:
+            tm = tk.Menu(cm, tearoff=0)
+            rank = team_rank(cr)
+            for t in range(len(TEAMS)):
+                tm.add_command(label=f"{TEAMS[t][0]}  (머신 {rank[t] + 1}위)",
+                               command=lambda t=t: self.transfer(t, free=True))
+            cm.add_cascade(label="데뷔 팀 고르기 (첫 레이스 전까지만)", menu=tm)
+        extra = []
+        if cr["offers"]:
+            extra.append("오퍼!")
+        if cr["sp"]:
+            extra.append(f"포인트 {cr['sp']}")
+        m.add_cascade(label="커리어" + (f"  ({', '.join(extra)})" if extra else ""), menu=cm)
+
+        # 꾸미기
+        km = tk.Menu(m, tearoff=0)
+        if clicked is not None and clicked != self.race.player_idx:
+            km.add_cascade(label=f"이 드라이버 ({self.drivers[clicked]['code']})", menu=self.custom_menu(km, clicked))
+        km.add_cascade(label="내 드라이버", menu=self.custom_menu(km, self.race.player_idx))
+        allm = tk.Menu(km, tearoff=0)
+        for i, dd in enumerate(self.drivers):
+            mine = "  (나)" if i == self.race.player_idx else ""
+            allm.add_cascade(label=f"{dd['code']}  {dd['name']}  · {dd['team']}{mine}", menu=self.custom_menu(allm, i))
+        km.add_cascade(label="모든 드라이버", menu=allm)
+        m.add_cascade(label="꾸미기", menu=km)
+
+        # 보기
+        vm = tk.Menu(m, tearoff=0)
+        vm.add_command(label="애정도 · 관계 · 기분", command=self.show_bond)
+        vm.add_command(label="이벤트 도감", command=self.show_dex)
+        vm.add_command(label="순위판 보이기/숨기기", command=self.toggle_hud)
+        m.add_cascade(label="보기", menu=vm)
+
+        # 레이스 (레이싱 모드일 때만)
+        if self.racing_on:
+            rm = tk.Menu(m, tearoff=0)
+            self.rain_var = tk.BooleanVar(value=self.race.rain_enabled)
+            rm.add_checkbutton(label="비 이벤트", variable=self.rain_var, command=self.toggle_rain)
+            rm.add_command(label="이번 라운드 다시 시작", command=self.restart_round)
+            rm.add_command(label="시즌 처음부터 (포인트만 초기화)", command=self.reset_season)
+            m.add_cascade(label="레이스", menu=rm)
         if LEAGUE_ENABLED:                          # 친구 리그는 아직 미완성이라 꺼둠 (저장된 기록은 그대로)
             lm = tk.Menu(m, tearoff=0)
             lm.add_command(label="리그 이름 정하기 / 바꾸기...", command=self.open_league_name)
@@ -2772,11 +2789,16 @@ class App:
             lm.add_separator()
             lm.add_command(label="리그 나가기", command=self.leave_league)
             m.add_cascade(label="친구 리그" + (f" ({self.league['name']})" if self.league["name"] else ""), menu=lm)
+        m.add_separator()
+
+        hk = self.settings["hotkey"]
+        m.add_command(label="숨기기" + (f"  (다시 보이기: {hk})" if hk != "끄기" else "  (1분 뒤 자동으로 다시 보임)"),
+                      command=self.toggle_hidden if hk != "끄기" else self.hide_for_a_minute)
+        if hk != "끄기":
+            m.add_command(label="1분 숨기기", command=self.hide_for_a_minute)
         m.add_command(label="설정...", command=self.open_settings)
         if getattr(self, "update_info", None):
-            m.add_command(label=f"업데이트 받기 (v{self.update_info.get('version')})", command=self.do_update)
-        elif self.settings.get("update_url"):
-            m.add_command(label=f"업데이트 확인 (지금 v{VERSION})", command=lambda: self.check_update(manual=True))
+            m.add_command(label=f"★ 업데이트 받기 (v{self.update_info.get('version')})", command=self.do_update)
         m.add_separator()
         m.add_command(label="끄기", command=self.quit)
 
@@ -3161,7 +3183,8 @@ class App:
         except Exception:
             log_error("startup registration")
 
-    def open_settings(self):
+    def open_settings(self, tab=0):
+        """설정 창: 화면·조작 / 애들 / 기타 탭"""
         try:
             if getattr(self, "settings_win", None) is not None:
                 self.settings_win.destroy()
@@ -3173,17 +3196,42 @@ class App:
         w.title(f"PIXEL GP 설정 (v{VERSION})")
         w.attributes("-topmost", True)
         w.resizable(False, False)
-        bg, fg = "#1b1d24", "#e9ecf2"
+        bg, fg, tab_bg = "#1b1d24", "#e9ecf2", "#2a2d36"
         w.configure(bg=bg)
         font = ("Malgun Gothic", 9)
         bold = ("Malgun Gothic", 10, "bold")
 
-        def title(text):
-            tk.Label(w, text=text, fg="#ffd84a", bg=bg, font=bold, anchor="w").pack(fill="x", padx=12, pady=(8, 1))
+        bar = tk.Frame(w, bg=bg)
+        bar.pack(fill="x", padx=10, pady=(10, 0))
+        body = tk.Frame(w, bg=bg)
+        body.pack(fill="both", padx=0, pady=(0, 4))
+        pages, buttons = [], []
 
-        def choices(label, key, options, note=""):
-            title(label + (f"  ({note})" if note else ""))
-            row = tk.Frame(w, bg=bg)
+        def show(k):
+            for n_, (pg, bt) in enumerate(zip(pages, buttons)):
+                if n_ == k:
+                    pg.pack(fill="both")
+                    bt.configure(bg="#ffd84a", fg="#15171d")
+                else:
+                    pg.pack_forget()
+                    bt.configure(bg=tab_bg, fg=fg)
+
+        for k, name in enumerate(["화면 · 조작", "애들", "기타"]):
+            bt = tk.Button(bar, text=name, font=bold, relief="flat", bg=tab_bg, fg=fg, width=10,
+                           command=lambda k=k: show(k))
+            bt.pack(side="left", padx=(0, 4))
+            buttons.append(bt)
+            pages.append(tk.Frame(body, bg=bg))
+
+        def title(p, text):
+            tk.Label(p, text=text, fg="#ffd84a", bg=bg, font=bold, anchor="w").pack(fill="x", padx=12, pady=(8, 1))
+
+        def note(p, text):
+            tk.Label(p, text=text, fg="#8a93a3", bg=bg, font=font, anchor="w").pack(fill="x", padx=12)
+
+        def choices(p, label, key, options, nt=""):
+            title(p, label + (f"  ({nt})" if nt else ""))
+            row = tk.Frame(p, bg=bg)
             row.pack(fill="x", padx=12)
             var = tk.StringVar(value=str(st[key]))
             for opt in options:
@@ -3192,40 +3240,64 @@ class App:
                                command=lambda o=opt: self.set_setting(key, o)).pack(side="left", padx=2)
             return var
 
-        def slider(label, key, lo, hi, res, cast):
-            title(label)
-            sc = tk.Scale(w, from_=lo, to=hi, resolution=res, orient="horizontal", length=320, font=font,
+        def slider(p, label, key, lo, hi, res, cast):
+            title(p, label)
+            sc = tk.Scale(p, from_=lo, to=hi, resolution=res, orient="horizontal", length=320, font=font,
                           fg=fg, bg=bg, troughcolor="#3a3d46", highlightthickness=0,
                           command=lambda v: self.set_setting(key, cast(float(v))))
             sc.set(st[key])
             sc.pack(padx=12, anchor="w")
 
-        def check(label, key):
+        def check(p, label, key):
             var = tk.BooleanVar(value=bool(st[key]))
-            tk.Checkbutton(w, text=label, variable=var, font=font, fg=fg, bg=bg, selectcolor="#3a3d46",
+            tk.Checkbutton(p, text=label, variable=var, font=font, fg=fg, bg=bg, selectcolor="#3a3d46",
                            activebackground=bg, activeforeground=fg,
                            command=lambda: self.set_setting(key, bool(var.get()))).pack(anchor="w", padx=12)
 
-        choices("캐릭터 크기", "scale", [2, 3, 4], "다시 켜면 적용")
-        slider("키보드 감도 (높을수록 덜 쳐도 빨라짐)", "key_boost", 8, 60, 1, float)
-        slider("마우스 감도", "mouse_boost", 0.05, 0.8, 0.01, float)
-        choices("나한테 말 거는 빈도", "talk", list(TALK_RANGES))
-        choices("혼잣말 빈도", "solo", list(SOLO_RANGES))
-        slider("효과음 볼륨 (%)", "volume", 0, 150, 10, int)
-        choices("숨기기 단축키", "hotkey", list(HOTKEYS))
-        choices("겨울 이벤트", "winter", ["자동", "켜기", "끄기"], "자동 = 12~2월")
-        choices("랜덤 이벤트 빈도", "events", list(EVENT_RANGES), "보통 = 1시간에 1번쯤")
-        title("편의")
-        check("전체 화면 앱(게임·영상)이 켜지면 자동으로 숨기", "auto_hide")
-        check("컴퓨터를 켜면 PIXEL GP도 같이 켜기", "startup")
-        check("레이스 기록을 CSV로 저장", "csv")
-        title("자동 업데이트 주소 (version.json 링크, 비워두면 끔)")
-        urow = tk.Frame(w, bg=bg)
+        # --- 화면 · 조작 ---
+        p = pages[0]
+        choices(p, "캐릭터 크기", "scale", [2, 3, 4], "다시 켜면 적용")
+        choices(p, "숨기기 단축키", "hotkey", list(HOTKEYS))
+        title(p, "화면")
+        check(p, "전체 화면 앱(게임·영상)이 켜지면 자동으로 숨기", "auto_hide")
+        title(p, "소리")
+        self.sound_var = tk.BooleanVar(value=self.bond.get("sound", True))
+        tk.Checkbutton(p, text="효과음 켜기", variable=self.sound_var, font=font, fg=fg, bg=bg, selectcolor="#3a3d46",
+                       activebackground=bg, activeforeground=fg, command=self.toggle_sound).pack(anchor="w", padx=12)
+        slider(p, "효과음 볼륨 (%)", "volume", 0, 150, 10, int)
+        slider(p, "레이스 키보드 감도 (높을수록 덜 쳐도 빨라짐)", "key_boost", 8, 60, 1, float)
+        slider(p, "레이스 마우스 감도", "mouse_boost", 0.05, 0.8, 0.01, float)
+
+        # --- 애들 ---
+        p = pages[1]
+        choices(p, "나한테 말 거는 빈도", "talk", list(TALK_RANGES))
+        choices(p, "혼잣말 빈도", "solo", list(SOLO_RANGES))
+        choices(p, "랜덤 이벤트 빈도", "events", list(EVENT_RANGES), "보통 = 1시간에 1번쯤")
+        choices(p, "겨울 이벤트", "winter", ["자동", "켜기", "끄기"], "자동 = 12~2월")
+        title(p, "반응")
+        check(p, "커서 반응 (머리 위에 커서 올리면 간지럼, 베프가 커서 따라오기)", "cursor")
+        check(p, "실제 F1 일정 받아오기 (세션 알림·같이 시청·방학 모드, 인터넷 사용)", "f1")
+        title(p, "내 생일")
+        bd = self.bond.get("birthday")
+        brow = tk.Frame(p, bg=bg)
+        brow.pack(fill="x", padx=12)
+        tk.Label(brow, text=(f"{bd.replace('-', '월 ')}일" if bd else "아직 안 정함"), fg=fg, bg=bg,
+                 font=font).pack(side="left")
+        tk.Button(brow, text="정하기...", font=font, command=self.open_birthday).pack(side="left", padx=6)
+
+        # --- 기타 ---
+        p = pages[2]
+        title(p, "편의")
+        check(p, "컴퓨터를 켜면 PIXEL GP도 같이 켜기", "startup")
+        check(p, "레이스 기록을 CSV로 저장", "csv")
+        tk.Button(p, text="기록 폴더 열기", font=font, command=self.open_records).pack(anchor="w", padx=12, pady=(4, 0))
+        title(p, "자동 업데이트 주소 (version.json 링크, 비워두면 끔)")
+        urow = tk.Frame(p, bg=bg)
         urow.pack(fill="x", padx=12)
         ue = tk.Entry(urow, width=44, font=font)
         ue.insert(0, st["update_url"])
         ue.pack(side="left")
-        umsg = tk.Label(w, text="", fg="#7fe08a", bg=bg, font=font, anchor="w")
+        umsg = tk.Label(p, text="", fg="#7fe08a", bg=bg, font=font, anchor="w")
 
         def save_url():
             url = ue.get().strip()
@@ -3239,10 +3311,17 @@ class App:
 
         tk.Button(urow, text="저장", font=font, command=save_url).pack(side="left", padx=4)
         umsg.pack(fill="x", padx=12)
+        vrow = tk.Frame(p, bg=bg)
+        vrow.pack(fill="x", padx=12, pady=(8, 0))
+        tk.Label(vrow, text=f"지금 버전: v{VERSION}", fg=fg, bg=bg, font=font).pack(side="left")
+        if st.get("update_url"):
+            tk.Button(vrow, text="업데이트 확인", font=font,
+                      command=lambda: self.check_update(manual=True)).pack(side="left", padx=6)
+
         bot = tk.Frame(w, bg=bg)
         bot.pack(fill="x", padx=12, pady=10)
-        tk.Button(bot, text="기록 폴더 열기", font=font, command=self.open_records).pack(side="left")
         tk.Button(bot, text="닫기", font=font, command=w.destroy).pack(side="right")
+        show(tab if 0 <= tab < 3 else 0)
         try:
             w.update_idletasks()
             w.geometry(f"+{self.left + (self.W - w.winfo_reqwidth()) // 2}+{self.top + 40}")
@@ -5111,7 +5190,7 @@ class App:
             return True
         if m == "follow":
             f["t"] -= dt
-            cur = self.cur
+            cur = self.cur if self.settings.get("cursor", True) else None
             if cur is None or f["t"] <= 0 or not (f["y"] - 320 * u < cur[1] < f["y"] + 60 * u):
                 f["mode"], f["t"] = "idle", 1.5
                 return True
@@ -5164,9 +5243,9 @@ class App:
                 if random.random() < 0.5:
                     self.chat(idx, "자러 간다~" if f["night_stay"] else "정비 좀 하고 올게", 1.6)
                 return True
-        # 커서 반응
+        # 커서 반응 (설정에서 끌 수 있음)
         cur = self.cur
-        if cur is None:
+        if cur is None or not self.settings.get("cursor", True):
             return False
         dx = cur[0] - f["x"]
         head_y = f["y"] - self.sh * 0.5
@@ -5293,6 +5372,10 @@ class App:
 
     def f1_step(self, dt):
         u = self.ui
+        if not self.settings.get("f1", True):
+            self.f1_st = None
+            self.show(self.tv_item, False)
+            return
         self.f1_fetch_t -= dt
         if self.f1_fetch_t <= 0:
             self.f1_fetch_t = 6 * 3600

@@ -7,6 +7,8 @@ cd /d "%~dp0"
 set "SRC="
 if exist "pixel_gp.py" set "SRC=pixel_gp.py"
 if not defined SRC if exist "pixel_gp.pyw" set "SRC=pixel_gp.pyw"
+rem Windows may hide extensions, so a renamed file can really be "pixel_gp.pyw.py"
+if not defined SRC for %%F in ("pixel_gp*.py*") do if not defined SRC set "SRC=%%F"
 if not defined SRC goto nosrc
 echo Source file: %SRC%
 echo.
@@ -26,6 +28,8 @@ exit /b 0
 :nosrc
 echo [FAILED] pixel_gp.py or pixel_gp.pyw is not in this folder:
 echo %CD%
+echo Files here:
+dir /b
 pause
 exit /b 1
 

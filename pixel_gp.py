@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.6.1"
+VERSION = "1.6.2"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -5961,7 +5961,6 @@ class App:
         for k in ("scarf", "tail"):
             c.itemconfigure(it[k], fill=col)
             self.show(it[k])
-            c.tag_raise(it[k])
 
     def bubble_color(self, idx):
         """말풍선 테두리 = 그 드라이버 팀 색 (너무 밝으면 진하게)"""
@@ -6130,6 +6129,8 @@ class App:
             c.tag_raise(it["img"])
             for item in it["beam"]:
                 c.tag_raise(item)
+            c.tag_raise(it["scarf"])         # 목도리는 몸 위에 (안 그러면 꼬리만 둥둥 떠 보임)
+            c.tag_raise(it["tail"])
             c.tag_raise(it["label"])
             # 파티 모자
             if hat_key and not f["held"] and pose.split("_")[0] not in ("dangle", "sit", "crouch", "bent"):

@@ -1,6 +1,6 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "py_url": "https://raw.githubusercontent.com/Seu1k2/pixel-gp/main/pixel_gp.py",
   "exe_url": "https://github.com/Seu1k2/pixel-gp/releases/latest/download/PixelGP.exe",
-  "notes": "달리기 시합 결과 중에 드라이버를 집으면 멈추던 오류 수정"
+  "notes": "겨울 목도리가 몸 뒤에 가려져서 꼬리만 떠 보이던 문제 수정"
 }

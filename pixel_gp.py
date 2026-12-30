@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.6.2"
+VERSION = "1.7.0"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -2198,6 +2198,10 @@ class App:
         self.dizzy = {}
         self.mood = {}
         self.snacks = []
+        self.feed_mode = False
+        self.feed_prev_btn = True
+        self.feed_cd = 0.0
+        self.feed_idle = 0.0
         self.cur = None
         self.door_t = 0.0
         self.clean_mode = False
@@ -2441,6 +2445,10 @@ class App:
             c.tag_bind(it, "<Button-3>", lambda e: self.open_menu(e, None))
         self.moon = c.create_oval(0, 0, 0, 0, fill="#fff3b0", outline="#e8d27a", state=hidden)
         # 겨울: 눈송이 / 창 위에 쌓인 눈
+        k0 = next(iter(SNACKS))
+        self.feed_icon = c.create_image(-100, -100, image=self.snack_imgs[k0], anchor="s", state=hidden)
+        self.feed_txt = c.create_text(-100, -100, text="클릭 = 간식 · Esc 끄기", anchor="n", fill="#ffe27a",
+                                      font=self.f_code, state=hidden)
         self.snow_items = [c.create_rectangle(0, 0, 0, 0, fill="#ffffff", outline="", state=hidden) for _ in range(70)]
         self.snow_pos = [[random.uniform(0, self.W), random.uniform(0, self.H), random.uniform(25, 60),
                           random.uniform(0, 6.28)] for _ in range(70)]
@@ -2557,6 +2565,9 @@ class App:
         m.add_separator()
 
         sn = tk.Menu(m, tearoff=0)
+        sn.add_command(label="간식 주기 모드 끄기" if self.feed_mode else "간식 주기 모드 켜기 (클릭한 곳에 떨어짐)",
+                       command=self.toggle_feed)
+        sn.add_separator()
         for k, (name, _rows, _p) in SNACKS.items():
             sn.add_command(label=name, command=lambda k=k: self.drop_snack(k))
         sn.add_separator()
@@ -4916,14 +4927,68 @@ class App:
         return False
 
     # --- 간식 ---
-    def drop_snack(self, kind=None, x=None, y=None):
+    def toggle_feed(self):
+        self.feed_mode = not self.feed_mode
+        self.feed_idle = 0.0
+        self.feed_prev_btn = True                      # 메뉴 누른 클릭은 간식으로 안 침
+        if self.feed_mode:
+            self.chat(self.race.player_idx, random.choice(["간식 타임?!", "어디 떨어지나 보자!", "배고파~ 주세요!"]),
+                      2.0, owner=True)
+
+    def feed_step(self, dt):
+        """간식 주기 모드: 화면 아무 데나 클릭하면 그 자리에 간식이 떨어짐 (물고기 밥 주듯이)"""
+        c, u = self.c, self.ui
+        on = self.feed_mode and not self.racing_on and IS_WIN
+        if not on:
+            if self.feed_mode and self.racing_on:
+                self.feed_mode = False
+            self.show(self.feed_icon, False)
+            self.show(self.feed_txt, False)
+            return
+        cx, cy = cursor_pos()
+        x, y = cx - self.left, cy - self.top
+        # 커서 옆에 간식 아이콘 (커서 끝을 가리지 않게 살짝 옆으로)
+        c.coords(self.feed_icon, x + 16 * u, y + 30 * u)
+        c.coords(self.feed_txt, x + 16 * u, y + 34 * u)
+        self.show(self.feed_icon)
+        self.show(self.feed_txt)
+        c.tag_raise(self.feed_icon)
+        c.tag_raise(self.feed_txt)
+        if key_down(0x1B):                             # Esc로 끄기
+            self.feed_mode = False
+            return
+        swapped = ctypes.windll.user32.GetSystemMetrics(23)
+        btn = key_down(0x02 if swapped else 0x01)
+        clicked = btn and not self.feed_prev_btn
+        self.feed_prev_btn = btn
+        self.feed_cd = max(0.0, self.feed_cd - dt)
+        self.feed_idle += dt
+        if self.feed_idle > 180:                       # 3분 동안 안 주면 자동으로 끔
+            self.feed_mode = False
+            return
+        if not clicked or self.drag or self.feed_cd > 0:
+            return
+        if not (0 <= x < self.W and 0 <= y < self.ground_y):
+            return
+        # 드라이버를 클릭한 거면 (하트/집기) 간식은 안 떨어뜨림
+        hit = set(c.find_overlapping(x - 2, y - 2, x + 2, y + 2) or ())
+        if any(self.R[r.idx]["img"] in hit for r in self.race.runners):
+            return
+        live = [sn for sn in self.snacks if not sn.get("gone") and sn["kind"] != "crate"]
+        if len(live) >= 25:
+            live[0]["gone"] = True                     # 너무 많으면 제일 오래된 것부터 치움
+        self.drop_snack(None, x, y, jitter=False)
+        self.feed_cd = 0.12
+        self.feed_idle = 0.0
+
+    def drop_snack(self, kind=None, x=None, y=None, jitter=True):
         u = self.ui
         kind = kind or random.choice(list(SNACKS))
         if x is None:
             x = self.cur[0] if self.cur and 0 < self.cur[0] < self.W else random.uniform(0.2, 0.8) * self.W
         if y is None:
             y = self.cur[1] if self.cur and 0 < self.cur[1] < self.ground_y else self.ground_y - 300 * u
-        x = min(max(x + random.uniform(-30, 30) * u, 20 * u), self.W - 20 * u)
+        x = min(max(x + (random.uniform(-30, 30) * u if jitter else 0), 20 * u), self.W - 20 * u)
         item = self.c.create_image(x, y, image=self.snack_imgs[kind], anchor="s")
         self.snacks.append({"kind": kind, "x": x, "y": y, "vy": 0.0, "landed": False, "item": item, "t": 0.0})
         self.play("pop")
@@ -5906,7 +5971,7 @@ class App:
         on = self.winter()
         top = self.ground_y - RACE_BAND * u if band else 0
         for k, it in enumerate(self.snow_items):
-            if not on:
+            if True:                                   # 내리는 눈은 끔 (눈사람·눈싸움은 그대로)
                 self.show(it, False)
                 continue
             p = self.snow_pos[k]
@@ -5919,7 +5984,7 @@ class App:
             c.coords(it, p[0], p[1], p[0] + sz, p[1] + sz)
             self.show(it)
             c.tag_raise(it)
-        caps = [pl for pl in self.platforms if pl[2] < self.ground_y - 1] if (on and not band) else []
+        caps = []                                      # 창 위에 쌓이는 눈도 끔
         for k, it in enumerate(self.snow_caps):
             if k < len(caps):
                 a, z, py = caps[k]
@@ -7224,6 +7289,7 @@ del "%~f0"
             self.visibility_step(dt)
             self.update_poll(dt)
             self.poll_drag()
+            self.feed_step(dt)
             self.career_view_t = max(0.0, self.career_view_t - dt)
             self.bond_view_t = max(0.0, self.bond_view_t - dt)
             self.league_view_t = max(0.0, self.league_view_t - dt)

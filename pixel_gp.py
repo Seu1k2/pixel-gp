@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.10.1"
+VERSION = "1.10.2"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -2425,6 +2425,30 @@ class App:
         spr = {k: [self.grid_to_image(g, pal, s) for g in fr] for k, fr in self._pose_cache[key].items()}
         crew = {k: [self.grid_to_image(g, cpal, s) for g in fr] for k, fr in self._crew.items()}
         return spr, crew
+
+    NO_HAT_POSES = ("lie", "pushup", "tumble", "dangle")
+
+    def head_anchor(self, d, pose, fr):
+        """그 프레임 그림에서 헬멧 맨 윗줄 가운데 (스프라이트 가운데 기준 x, 위에서부터 y). 누운 포즈는 None"""
+        base = pose[:-2] if pose.endswith("_L") else pose
+        if base in self.NO_HAT_POSES:
+            return None
+        key = (d.get("pattern", "stripes"), d.get("suit_pattern", "basic"))
+        cache = self.__dict__.setdefault("_hat_cache", {})
+        ck = (key, pose, fr)
+        if ck in cache:
+            return cache[ck]
+        frames = getattr(self, "_pose_cache", {}).get(key, {}).get(pose)
+        res = None
+        if frames:
+            g = frames[fr % len(frames)]
+            for ty, row in enumerate(g):
+                xs = [x for x, ch in enumerate(row) if ch in ("H", "h")]
+                if xs:
+                    res = ((min(xs) + max(xs) + 1) / 2 - CW / 2, ty - 1)    # 테두리 줄 위에 얹음
+                    break
+        cache[ck] = res
+        return res
 
     def car_images(self, d, reuse=None):
         s = self.scale
@@ -6862,12 +6886,14 @@ class App:
             c.tag_raise(it["tail"])
             c.tag_raise(it["label"])
             # 파티 모자
-            if hat_key and not f["held"] and pose.split("_")[0] not in ("dangle", "sit", "crouch", "bent"):
+            anchor = self.head_anchor(r.d, pose, fr) if hat_key and not f["held"] else None
+            if anchor is not None:
                 main, tip = HAT_COLORS[hat_key]
                 if main is None:
                     main = ["#ff4fa0", "#38b6ff", "#9be000", "#ffd400", "#b9a3ff"][r.idx % 5]
-                hy = y - self.sh + (OY + (-3 if pose.startswith("jump") and fr == 1 else 0)) * self.scale
-                hx = x + (1 if f["dir"] >= 0 else -1) * 1 * self.scale
+                # 실제 그림에서 헬멧 꼭대기를 찾아서 그 위에 씌움 (점프·앉기·걷기 흔들림 다 따라감)
+                hx = x + anchor[0] * self.scale
+                hy = y - self.sh + anchor[1] * self.scale
                 c.coords(it["hat"], hx - 5 * u, hy + 1 * u, hx + 5 * u, hy + 1 * u, hx + 1 * u, hy - 11 * u)
                 c.itemconfigure(it["hat"], fill=main)
                 c.coords(it["pom"], hx - 2 * u, hy - 14 * u, hx + 3 * u, hy - 9 * u)

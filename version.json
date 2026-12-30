@@ -1,6 +1,6 @@
 {
-  "version": "1.7.1",
+  "version": "1.7.2",
   "py_url": "https://raw.githubusercontent.com/Seu1k2/pixel-gp/main/pixel_gp.py",
   "exe_url": "https://github.com/Seu1k2/pixel-gp/releases/latest/download/PixelGP.exe",
-  "notes": "눈사람을 클릭하면 부서져"
+  "notes": "목도리 꼬리가 몸에서 떨어져 떠 보이던 문제 수정"
 }

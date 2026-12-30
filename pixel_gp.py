@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -6055,8 +6055,13 @@ class App:
             col = r.d.get("helmet", "#e0242f")
         c.coords(it["scarf"], x0, ny, x1, ny + 2 * s_)
         flap = math.sin(self.race.t * 9 + r.idx) * 1.5 * u
-        tx = (x0 - 3 * s_) if dirn >= 0 else (x1 + 3 * s_)
-        c.coords(it["tail"], min(tx, tx + 3 * s_), ny + 1 * s_ + flap, max(tx, tx + 3 * s_), ny + 3 * s_ + flap)
+        # 꼬리는 등 쪽 끝에 딱 붙어서 펄럭 (왼쪽을 볼 땐 오른쪽 끝에)
+        if base.startswith(("front", "back")):
+            # 정면/뒷모습: 꼬리가 앞으로 늘어짐
+            c.coords(it["tail"], x0 + 1 * s_, ny + 1 * s_, x0 + 3 * s_, ny + 5 * s_ + abs(flap) * 0.5)
+        else:
+            tx0, tx1 = (x0 - 3 * s_, x0 + 1 * s_) if dirn >= 0 else (x1 - 1 * s_, x1 + 3 * s_)
+            c.coords(it["tail"], tx0, ny + 1 * s_ + flap, tx1, ny + 3 * s_ + flap)
         for k in ("scarf", "tail"):
             c.itemconfigure(it[k], fill=col)
             self.show(it[k])

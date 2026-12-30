@@ -1,6 +1,6 @@
 {
-  "version": "1.10.2",
+  "version": "1.10.3",
   "py_url": "https://raw.githubusercontent.com/Seu1k2/pixel-gp/main/pixel_gp.py",
   "exe_url": "https://github.com/Seu1k2/pixel-gp/releases/latest/download/PixelGP.exe",
-  "notes": "파티 모자가 머리에서 떨어져 떠 보이던 문제 수정"
+  "notes": "설정 창에서 마우스만 올려도 버튼이 다 눌린 것처럼 보이던 문제 수정"
 }

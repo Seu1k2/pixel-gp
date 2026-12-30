@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.10.2"
+VERSION = "1.10.3"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -3225,6 +3225,9 @@ class App:
         font = ("Malgun Gothic", 9)
         bold = ("Malgun Gothic", 10, "bold")
 
+        # 라디오/체크 변수들을 창에 붙잡아 둠: 함수 안 지역 변수로 두면 파이썬이 지워버려서
+        # 마우스만 올려도 모든 버튼이 눌린 것처럼 보이는 문제가 생김
+        w._vars = []
         bar = tk.Frame(w, bg=bg)
         bar.pack(fill="x", padx=10, pady=(10, 0))
         body = tk.Frame(w, bg=bg)
@@ -3257,10 +3260,12 @@ class App:
             title(p, label + (f"  ({nt})" if nt else ""))
             row = tk.Frame(p, bg=bg)
             row.pack(fill="x", padx=12)
-            var = tk.StringVar(value=str(st[key]))
+            var = tk.StringVar(w, value=str(st[key]))
+            w._vars.append(var)
             for opt in options:
                 tk.Radiobutton(row, text=str(opt), value=str(opt), variable=var, font=font, fg=fg, bg=bg,
                                selectcolor="#3a3d46", activebackground=bg, activeforeground=fg,
+                               tristatevalue="__none__",
                                command=lambda o=opt: self.set_setting(key, o)).pack(side="left", padx=2)
             return var
 
@@ -3273,7 +3278,8 @@ class App:
             sc.pack(padx=12, anchor="w")
 
         def check(p, label, key):
-            var = tk.BooleanVar(value=bool(st[key]))
+            var = tk.BooleanVar(w, value=bool(st[key]))
+            w._vars.append(var)
             tk.Checkbutton(p, text=label, variable=var, font=font, fg=fg, bg=bg, selectcolor="#3a3d46",
                            activebackground=bg, activeforeground=fg,
                            command=lambda: self.set_setting(key, bool(var.get()))).pack(anchor="w", padx=12)
@@ -3285,7 +3291,8 @@ class App:
         title(p, "화면")
         check(p, "전체 화면 앱(게임·영상)이 켜지면 자동으로 숨기", "auto_hide")
         title(p, "소리")
-        self.sound_var = tk.BooleanVar(value=self.bond.get("sound", True))
+        self.sound_var = tk.BooleanVar(w, value=self.bond.get("sound", True))
+        w._vars.append(self.sound_var)
         tk.Checkbutton(p, text="효과음 켜기", variable=self.sound_var, font=font, fg=fg, bg=bg, selectcolor="#3a3d46",
                        activebackground=bg, activeforeground=fg, command=self.toggle_sound).pack(anchor="w", padx=12)
         slider(p, "효과음 볼륨 (%)", "volume", 0, 150, 10, int)

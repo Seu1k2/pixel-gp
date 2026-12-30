@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.8.1"
+VERSION = "1.9.0"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -120,7 +120,8 @@ DEFAULT_SETTINGS = {
     "update_url": "",             # 자동 업데이트 주소 (version.json)
     "csv": True,                  # 레이스 기록 CSV 저장
     "garage": True,               # 개러지 보이기
-    "focus": False,               # 집중 모드: 메인 드라이버가 왼쪽 아래 책상에서 컴퓨터
+    "focus": False,
+    "cake_day": "",               # 생일 케이크를 이미 받은 날 (하루 한 번)               # 집중 모드: 메인 드라이버가 왼쪽 아래 책상에서 컴퓨터
     "events": "보통",             # 랜덤 이벤트 빈도: 자주 / 보통 / 가끔 / 끄기
     "pit_spot": 0.93,             # 피트 위치 (한 바퀴 중 비율, 0.93 = 체커기 조금 앞)
 }
@@ -235,15 +236,38 @@ SNACK_MOUTH = [(5, 6, "c"), (6, 6, "c"), (5, 7, "c"), (6, 7, "c"), (4, 7, "G"), 
 
 # 집중 모드 책상 / 의자 (오리지널 픽셀)
 DESK_ROWS = [
-    ["....OOOOOOOO..", "....OBBBBBBO..", "....OBLLLBBO..", "....OBBLLLBO..", "....OBLLBBBO..",
-     "....OBBBBBBO..", "....OOOOOOOO..", "......OkkO....", "OkkkkkkkkO.mm.", "OWWWWWWWWWWWWO",
-     "OwwwwwwwwwwwwO", ".OO........OO.", ".Od........dO.", ".Od........dO.", ".Od........dO.",
-     ".Od........dO.", ".OO........OO."],
-    ["....OOOOOOOO..", "....OBBBBBBO..", "....OBLLBBBO..", "....OBLLLLBO..", "....OBBBLLBO..",
-     "....OBLBBBBO..", "....OOOOOOOO..", "......OkkO....", "OkkkkkkkkO.mm.", "OWWWWWWWWWWWWO",
-     "OwwwwwwwwwwwwO", ".OO........OO.", ".Od........dO.", ".Od........dO.", ".Od........dO.",
-     ".Od........dO.", ".OO........OO."],
+    ["....OOOOOOOO......", "....OBBBBBBO......", "....OBLLLBBO......", "....OBBLLLBO......", "....OBLLBBBO......",
+     "....OBBBBBBO......", "....OOOOOOOO......", "......OkkO........", "OkkkkkkkkO.mm.....", "OWWWWWWWWWWWWWWWWO",
+     "OwwwwwwwwwwwwwwwwO", ".OO............OO.", ".Od............dO.", ".Od............dO.", ".Od............dO.",
+     ".Od............dO.", ".OO............OO."],
+    ["....OOOOOOOO......", "....OBBBBBBO......", "....OBLLBBBO......", "....OBLLLLBO......", "....OBBBLLBO......",
+     "....OBLBBBBO......", "....OOOOOOOO......", "......OkkO........", "OkkkkkkkkO.mm.....", "OWWWWWWWWWWWWWWWWO",
+     "OwwwwwwwwwwwwwwwwO", ".OO............OO.", ".Od............dO.", ".Od............dO.", ".Od............dO.",
+     ".Od............dO.", ".OO............OO."],
 ]
+MUG_ROWS = ["OOOO.", "OUUOO", "OrrOO", "OUUO.", "OOOO."]
+MUG_PAL = {"O": "#15171d", "U": "#f2f2f2", "r": "#e0242f"}
+TV_ROWS = [
+    ["OOOOOOOOOOOOOOOO", "OkkkkkkkkkkkkkkO", "OkSSSSSSSSSSSSkO", "OkggggggggggggkO", "OkaaRaaaaaYaaakO",
+     "OkaaaaaaaaaaaakO", "OkggggggggggggkO", "OkkkkkkkkkkkkkkO", "OOOOOOOOOOOOOOOO", "......OkkO......",
+     "......OkkO......", "....OOOOOOOO...."],
+    ["OOOOOOOOOOOOOOOO", "OkkkkkkkkkkkkkkO", "OkSSSSSSSSSSSSkO", "OkggggggggggggkO", "OkaaaaRaaaaaYakO",
+     "OkaaaaaaaaaaaakO", "OkggggggggggggkO", "OkkkkkkkkkkkkkkO", "OOOOOOOOOOOOOOOO", "......OkkO......",
+     "......OkkO......", "....OOOOOOOO...."],
+]
+TV_PAL = {"O": "#15171d", "k": "#3a3d46", "S": "#7fb8ff", "g": "#3d9a4a", "a": "#555963", "R": "#ff3b3b",
+          "Y": "#ffd400"}
+CAKE_ROWS = [
+    ["..Y...Y...Y.", "..p...p...p.", ".OpOOOpOOOpO", "OWWWWWWWWWWO", "OrWWrWWrWWrO", "OccccccccccO",
+     "OccccccccccO", "OWWWWWWWWWWO", "OccccccccccO", "OOOOOOOOOOOO"],
+    ["..d...d...d.", "..p...p...p.", ".OpOOOpOOOpO", "OWWWWWWWWWWO", "OrWWrWWrWWrO", "OccccccccccO",
+     "OccccccccccO", "OWWWWWWWWWWO", "OccccccccccO", "OOOOOOOOOOOO"],
+    ["............", "..p...p...p.", ".OpOOOpOOOpO", "OWWWWWWWWWWO", "OrWWrWWrWWrO", "OccccccccccO",
+     "OccccccccccO", "OWWWWWWWWWWO", "OccccccccccO", "OOOOOOOOOOOO"],
+]
+CAKE_PAL = {"O": "#15171d", "Y": "#ffd400", "d": "#ff8a1f", "p": "#ff8fc7", "W": "#fff4f0", "r": "#ff3b3b",
+            "c": "#c8843a"}
+ARM_SIP = [(9, 12, "S"), (10, 11, "S"), (11, 10, "G"), (11, 8, "W"), (12, 8, "W"), (11, 9, "W"), (12, 9, "W")]
 DESK_PAL = {"O": "#15171d", "B": "#1e5fbf", "L": "#9fd3ff", "k": "#5b6472", "m": "#c9ced8",
             "W": "#a0683a", "w": "#7d4f2b", "d": "#3a2a1e"}
 CHAIR_ROWS = ["OccccccO", ".OOccOO.", "...OO...", "..OccO..", ".OO..OO."]
@@ -363,6 +387,7 @@ def build_poses(light=False, pattern="stripes", suit_pattern="basic"):
                       with_arms(compose(sit_rows, 0, lo), ARM_TYPE_UP)],
         "desk_mouse": [with_arms(compose(sit_rows, 0, lo), ARM_DESK),
                        with_arms(compose(sit_rows, 0, lo), ARM_MOUSE_R)],
+        "desk_sip": [with_arms(compose(sit_rows, 0, lo), ARM_SIP)],
         "wave": [with_arms(compose(stand_rows, 0, lo), ARM_V_RIGHT),
                  with_arms(compose(stand_rows, 0, lo), ARM_WAVE2_RIGHT)],
         "celebrate": [with_arms(compose(up_rows, 0, lo), both_up),
@@ -1881,6 +1906,76 @@ PHASE_LINES = {
 }
 
 
+# ---------------------------------------------------------------------------
+# 실제 F1 일정 (Jolpica 공개 API) - 받은 일정은 사용자 폴더에 저장해두고 인터넷이 없어도 씀
+# ---------------------------------------------------------------------------
+F1_URL = "https://api.jolpi.ca/ergast/f1/{}.json"
+F1_CACHE = os.path.join(os.path.expanduser("~"), ".pixel_gp_f1.json")
+F1_SESSIONS = [("FirstPractice", "FP1", 60, "practice"), ("SecondPractice", "FP2", 60, "practice"),
+               ("ThirdPractice", "FP3", 60, "practice"), ("SprintQualifying", "스프린트 퀄리", 45, "quali"),
+               ("Sprint", "스프린트", 60, "sprint"), ("Qualifying", "퀄리파잉", 60, "quali")]
+
+
+def parse_f1(data):
+    """API 응답 -> [[시작(UTC 초), 끝, 그랑프리, 세션 이름, 종류], ...] 시간순"""
+    import calendar
+    out = []
+    try:
+        races = data["MRData"]["RaceTable"]["Races"]
+    except (KeyError, TypeError):
+        return out
+    for race in races:
+        gp = str(race.get("raceName", "그랑프리")).replace(" Grand Prix", " GP")
+        items = [(race.get(k), name, dur, kind) for k, name, dur, kind in F1_SESSIONS if isinstance(race.get(k), dict)]
+        items.append((race, "레이스", 120, "race"))
+        for sess, name, dur, kind in items:
+            try:
+                t = time.strptime(f"{sess['date']} {sess['time'][:8]}", "%Y-%m-%d %H:%M:%S")
+            except (KeyError, ValueError, TypeError):
+                continue
+            ts = calendar.timegm(t)
+            out.append([ts, ts + dur * 60, gp, name, kind])
+    out.sort()
+    return out
+
+
+def f1_state(events, now):
+    """지금 F1이 어떤 상황인지: live / soon / weekend / after / break / normal (일정이 없으면 None)"""
+    if not events:
+        return None
+    for e in events:
+        if e[0] <= now < e[1]:
+            return {"kind": "live", "ev": e}
+    nxt = next((e for e in events if e[0] > now), None)
+    last_race = None
+    for e in events:
+        if e[4] == "race" and e[1] <= now:
+            last_race = e
+    next_race = next((e for e in events if e[4] == "race" and e[0] > now), None)
+    days = None if next_race is None else (next_race[0] - now) / 86400.0
+    if nxt is not None and nxt[0] - now <= 30 * 60:
+        return {"kind": "soon", "ev": nxt, "days": days, "next_race": next_race}
+    if last_race is not None and now - last_race[1] < 6 * 3600:
+        return {"kind": "after", "ev": last_race, "days": days, "next_race": next_race}
+    if next_race is not None and days <= 3.5:
+        return {"kind": "weekend", "ev": next_race, "days": days, "next_race": next_race}
+    if nxt is None or nxt[0] - now > 10 * 86400:
+        return {"kind": "break", "ev": None, "days": days, "next_race": next_race}
+    return {"kind": "normal", "ev": None, "days": days, "next_race": next_race}
+
+
+F1_LIVE_LINES = {
+    "practice": ["FP 보는 중~", "롱런 페이스 괜찮은데?", "타이어 테스트 하네", "셋업 찾는 중인가 봐"],
+    "quali": ["퀄리 떨린다...", "폴 누가 가져갈까", "Q3 간다!", "랩 하나에 다 걸었다"],
+    "sprint": ["스프린트다! 짧고 굵게", "첫 랩 조심!", "포인트 챙겨야 해"],
+    "race": ["레이스 시작!", "피트 전략 어떻게 할까", "추월 나왔다!!", "세이프티카 나오면 안 돼...",
+             "타이어 버틸까?", "마지막 랩까지 몰라!"],
+}
+F1_BREAK_LINES = ["레이스 없는 주말 너무 심심해...", "윈터 테스트라도 보고 싶다", "작년 레이스 다시보기 할까",
+                  "타이어 블랭킷 덮고 낮잠이나...", "언제 달려 우리...", "하아... 심심해", "새 시즌 머신 궁금하다",
+                  "온보드 영상만 계속 돌려보는 중"]
+
+
 WINTER_SOLO = ["추워...", "손 시려", "개러지 히터 틀어줘", "눈이다!", "목도리 따뜻하다", "입김 나온다~",
                "눈 밟는 소리 좋다", "코 빨개졌어", "붕어빵 먹고 싶다"]
 WINTER_OWNER = ["따뜻하게 입고 다녀!", "감기 조심해", "핫초코 한 잔 어때?", "밖에 눈 와?", "손 시리지 않아?"]
@@ -2035,7 +2130,8 @@ SNACKS = {
 
 
 # ---------------------------------------------------------------------------
-# 친구 리그: 결과 코드
+# 친구 리그: 결과 코드 (아직 미완성이라 메뉴에서 숨김. 다시 켜려면 True)
+LEAGUE_ENABLED = False
 # ---------------------------------------------------------------------------
 def make_code(payload):
     import base64
@@ -2227,6 +2323,23 @@ class App:
         self.snacks = []
         self.last_key_t = -99.0
         self.last_mouse_t = -99.0
+        self.type_streak = 0.0
+        self.sip_wait = random.uniform(70, 140)
+        self.cake = None
+        self.cake_check_t = 20.0
+        self.f1_events = []
+        try:
+            with open(F1_CACHE, encoding="utf-8") as fp:
+                cached = json.load(fp)
+            if isinstance(cached, dict) and isinstance(cached.get("events"), list):
+                self.f1_events = [e for e in cached["events"] if isinstance(e, list) and len(e) == 5]
+        except (OSError, ValueError):
+            pass
+        self.f1_fetch_t = 5.0
+        self.f1_new = None
+        self.f1_st = None
+        self.f1_said = set()
+        self.f1_gather_t = 0.0
         self.focus_talk_t = random.uniform(40, 80)
         self.feed_mode = False
         self.feed_prev_btn = True
@@ -2371,6 +2484,17 @@ class App:
         cp = dict(FIXED)
         cp.update(CHAIR_PAL)
         self.chair_img = self.grid_to_image([list(r) for r in CHAIR_ROWS], cp, s)
+
+        def pimg(rows, pal_):
+            p_ = dict(FIXED)
+            p_.update(pal_)
+            w_ = max(len(r) for r in rows)
+            return self.grid_to_image([list(r.ljust(w_, ".")) for r in rows], p_, s)
+        self.mug_img = pimg(MUG_ROWS, MUG_PAL)
+        tvp = dict(FIXED)
+        tvp.update(TV_PAL)
+        self.tv_imgs = [self.grid_to_image([list(r) for r in rows], tvp, s * 2) for rows in TV_ROWS]   # 크게
+        self.cake_imgs = [pimg(rows, CAKE_PAL) for rows in CAKE_ROWS]
         self.snack_imgs = {}
         for k, (_n, rows, pal) in SNACKS.items():
             p = dict(FIXED)
@@ -2483,6 +2607,9 @@ class App:
         # 겨울: 눈송이 / 창 위에 쌓인 눈
         self.desk_item = c.create_image(-200, 0, image=self.desk_imgs[0], anchor="sw", state=hidden)
         self.chair_item = c.create_image(-200, 0, image=self.chair_img, anchor="s", state=hidden)
+        self.mug_item = c.create_image(-200, 0, image=self.mug_img, anchor="sw", state=hidden)
+        self.tv_item = c.create_image(-200, 0, image=self.tv_imgs[0], anchor="s", state=hidden)
+        self.cake_item = c.create_image(-200, 0, image=self.cake_imgs[0], anchor="s", state=hidden)
         k0 = next(iter(SNACKS))
         self.feed_icon = c.create_image(-100, -100, image=self.snack_imgs[k0], anchor="s", state=hidden)
         self.feed_txt = c.create_text(-100, -100, text="클릭 = 간식 · Esc 끄기", anchor="n", fill="#ffe27a",
@@ -2636,14 +2763,15 @@ class App:
                       command=self.toggle_hidden if hk != "끄기" else self.hide_for_a_minute)
         m.add_command(label="1분 숨기기", command=self.hide_for_a_minute)
         m.add_separator()
-        lm = tk.Menu(m, tearoff=0)
-        lm.add_command(label="리그 이름 정하기 / 바꾸기...", command=self.open_league_name)
-        lm.add_command(label="친구 결과 코드 붙여넣기 (복사한 뒤 누르기)", command=self.paste_codes)
-        lm.add_command(label="내 마지막 결과 코드 다시 복사", command=self.copy_last_code)
-        lm.add_command(label="리그 순위 보기", command=self.show_league)
-        lm.add_separator()
-        lm.add_command(label="리그 나가기", command=self.leave_league)
-        m.add_cascade(label="친구 리그" + (f" ({self.league['name']})" if self.league["name"] else ""), menu=lm)
+        if LEAGUE_ENABLED:                          # 친구 리그는 아직 미완성이라 꺼둠 (저장된 기록은 그대로)
+            lm = tk.Menu(m, tearoff=0)
+            lm.add_command(label="리그 이름 정하기 / 바꾸기...", command=self.open_league_name)
+            lm.add_command(label="친구 결과 코드 붙여넣기 (복사한 뒤 누르기)", command=self.paste_codes)
+            lm.add_command(label="내 마지막 결과 코드 다시 복사", command=self.copy_last_code)
+            lm.add_command(label="리그 순위 보기", command=self.show_league)
+            lm.add_separator()
+            lm.add_command(label="리그 나가기", command=self.leave_league)
+            m.add_cascade(label="친구 리그" + (f" ({self.league['name']})" if self.league["name"] else ""), menu=lm)
         m.add_command(label="설정...", command=self.open_settings)
         if getattr(self, "update_info", None):
             m.add_command(label=f"업데이트 받기 (v{self.update_info.get('version')})", command=self.do_update)
@@ -3570,6 +3698,10 @@ class App:
         night = self.night
         opts = [("walk", 30), ("idle", 18), ("look", 8), ("sit", 12), ("sleep", 14 if night else 4),
                 ("stretch", 6), ("wave", 4), ("jog", 6), ("jump", 8), ("climb", 10), ("act", 14)]
+        if self.f1_break():
+            # 레이스 없는 방학: 심심해서 앉아 있거나 뒹굴뒹굴
+            opts = [(m_, w * (2.2 if m_ in ("sit", "sleep", "idle") else 0.5 if m_ in ("jog", "jump", "climb") else 1))
+                    for m_, w in opts]
         tot = sum(w for _, w in opts)
         k = random.uniform(0, tot)
         for mode, w in opts:
@@ -3633,6 +3765,7 @@ class App:
         self.bond_step(dt)
         self.clean_step(dt)
         self.event_step(dt)
+        self.cake_step(dt)
         self.read_cursor()
         for r in race.runners:
             f = self.free[r.idx]
@@ -3984,9 +4117,11 @@ class App:
                     line = random.choice(["기분 최고!", "룰루~", "오늘 컨디션 좋다!"])
                 elif mood == "sleepy" and random.random() < 0.4:
                     line = random.choice(["졸려...", "하암~", "개러지 가서 자고 싶다"])
+                elif self.f1_st is not None and (f1l := self.f1_line()):
+                    line = f1l                                  # 실제 F1 일정 기준 (방학엔 거의 이 얘기만)
                 elif self.winter() and random.random() < 0.35:
                     line = random.choice(WINTER_SOLO)
-                elif random.random() < 0.25:
+                elif self.f1_st is None and random.random() < 0.25:
                     line = random.choice(PHASE_LINES[self.phase[0]])
                 else:
                     line = random.choice(self.SOLO_LINES)
@@ -4901,6 +5036,26 @@ class App:
             if f["t"] <= 0:
                 f["mode"], f["t"] = "idle", 1.5
             return True
+        if m in ("watch", "carry"):
+            f["t"] -= dt
+            if m == "carry":
+                tx = self.cake["x"] if self.cake else f["x"]
+                if self._walk_to(f, tx, 55 * u, dt) and self.cake:
+                    self.cake["phase"], self.cake["t"] = "party", 0.0
+                    f["mode"], f["t"] = "idle", 1.0
+                if f["t"] <= 0:
+                    f["mode"], f["t"] = "idle", 1.0
+                return True
+            if abs(f["x"] - f["wx"]) > 2 * u:
+                self._walk_to(f, f["wx"], 70 * u, dt)
+            else:
+                f["dir"] = 1 if f["wface"] > f["x"] else -1
+                if f.get("wlines") and f["chat_t"] <= 0 and random.random() < dt * 0.04:
+                    self.chat(idx, random.choice(f["wlines"]), 2.2)
+            ended = f.get("wlive") and not (self.f1_st and self.f1_st["kind"] == "live")
+            if f["t"] <= 0 or ended:
+                f["mode"], f["t"] = "idle", 1.5
+            return True
         if m == "react":
             f["t"] -= dt
             if f.get("rx") is not None:
@@ -5085,6 +5240,17 @@ class App:
         """책상에서: 내가 치는 대로 타닥타닥, 마우스 움직이면 마우스질, 오래 비우면 꾸벅꾸벅"""
         u = self.ui
         race = self.race
+        typing = race.t - self.last_key_t < 0.6
+        self.type_streak = self.type_streak + dt if typing else max(0.0, self.type_streak - dt * 3)
+        self.sip_wait -= dt
+        if f.get("sip_t", 0) > 0:
+            f["sip_t"] -= dt
+        elif (self.type_streak > 25 and not typing) or (self.sip_wait <= 0 and race.idle < 40):
+            f["sip_t"] = 2.2                                   # 오래 쳤으면 커피 한 모금
+            self.type_streak = 0.0
+            self.sip_wait = random.uniform(70, 140)
+            if f["chat_t"] <= 0 and random.random() < 0.6:
+                self.chat(r.idx, random.choice(["후루룩", "커피 수혈", "카페인 충전!", "아 뜨거"]), 1.6)
         if race.idle > 40 and random.random() < dt * 0.8:
             self.spawn_text(f["x"] + 4 * u, f["y"] - self.sh * 0.8, "z", random.uniform(5, 15) * u, -25 * u, 2.0)
         self.focus_talk_t -= dt
@@ -5097,6 +5263,195 @@ class App:
             else:
                 pool = self.FOCUS_IDLE
             self.chat(r.idx, random.choice(pool), 2.2)
+
+    # --- 실제 F1 일정 ---
+    def f1_fetch(self):
+        import threading
+
+        def work():
+            try:
+                import urllib.request
+
+                def get(which):
+                    req = urllib.request.Request(F1_URL.format(which), headers={"User-Agent": f"PixelGP/{VERSION}"})
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        return parse_f1(json.loads(resp.read().decode("utf-8")))
+                ev = get("current")
+                now = time.time()
+                if not any(e[0] > now for e in ev):               # 시즌 끝났으면 다음 해 일정도
+                    try:
+                        ev = ev + get(str(time.gmtime(now).tm_year + 1))
+                    except Exception:
+                        pass
+                if ev:
+                    self.f1_new = ev
+                    with open(F1_CACHE, "w", encoding="utf-8") as fp:
+                        json.dump({"fetched": now, "events": ev}, fp)
+            except Exception:
+                pass                                              # 인터넷 안 되면 저장된 일정으로
+        threading.Thread(target=work, daemon=True).start()
+
+    def f1_step(self, dt):
+        u = self.ui
+        self.f1_fetch_t -= dt
+        if self.f1_fetch_t <= 0:
+            self.f1_fetch_t = 6 * 3600
+            self.f1_fetch()
+        if self.f1_new is not None:
+            self.f1_events, self.f1_new = self.f1_new, None
+        st = f1_state(self.f1_events, time.time())
+        self.f1_st = st
+        live = st is not None and st["kind"] == "live"
+        if self.racing_on or not live:
+            self.show(self.tv_item, False)
+        if self.racing_on or st is None:
+            return
+        ev = st.get("ev")
+        key = (st["kind"], ev[0]) if ev else None
+        speaker = [r.idx for r in self.race.runners if self.free[r.idx]["mode"] in ("idle", "walk", "look", "sit")]
+        if key and key not in self.f1_said and speaker:
+            hhmm = time.strftime("%H:%M", time.localtime(ev[0]))
+            line = None
+            if st["kind"] == "soon":
+                line = f"곧 {ev[2]} {ev[3]} 시작해! ({hhmm})"
+            elif st["kind"] == "live":
+                line = f"{ev[2]} {ev[3]} 시작했다! 같이 보자!"
+                self.play("flag")
+            elif st["kind"] == "after":
+                line = f"{ev[2]} 끝났다! 재밌었다~"
+            if line:
+                self.f1_said.add(key)
+                self.chat(random.choice(speaker), line, 4.5, owner=True)
+        if live:
+            tvx = self.W * 0.5
+            c = self.c
+            c.coords(self.tv_item, tvx, self.ground_y)
+            c.itemconfigure(self.tv_item, image=self.tv_imgs[int(self.race.t * 3) % 2])
+            self.show(self.tv_item)
+            self.f1_gather_t -= dt
+            if self.f1_gather_t <= 0:
+                self.f1_gather_t = 25.0
+                for r in self.race.runners:
+                    f = self.free[r.idx]
+                    if r.idx == self.race.player_idx and self.focus_on():
+                        continue
+                    if f["mode"] in ("idle", "walk", "look", "sit", "stretch") and not f["held"] and \
+                            abs(f["y"] - self.ground_y) < 3 and random.random() < 0.6:
+                        off = random.choice([-1, 1]) * random.uniform(30, 110) * u
+                        f.update({"mode": "watch", "wx": tvx + off, "wface": tvx, "wpose": "back",
+                                  "t": random.uniform(60, 180), "wlive": True,
+                                  "wlines": F1_LIVE_LINES.get(ev[4], [])})
+
+    def f1_line(self):
+        """혼잣말용 F1 대사 (상황에 맞게) / 없으면 None"""
+        st = self.f1_st
+        if not st:
+            return None
+        nr = st.get("next_race")
+        dd = None if st.get("days") is None else int(st["days"]) + 1
+        k = st["kind"]
+        if k == "break" and random.random() < 0.85:
+            pool = list(F1_BREAK_LINES)
+            if nr and dd:
+                pool += [f"다음 레이스 {nr[2]}까지 D-{dd}...", f"D-{dd}... 너무 멀다"]
+            return random.choice(pool)
+        if k == "weekend" and random.random() < 0.5:
+            return random.choice([f"이번 주말 {st['ev'][2]}!", "레이스 주말이다~", "타이어 뭐 가져왔을까",
+                                  "퀄리 언제더라?", "이번 주는 누가 이길까"])
+        if k == "after" and random.random() < 0.5:
+            return random.choice(["레이스 재밌었다!", "오늘 레이스 봤어?"] +
+                                 ([f"다음은 {nr[2]}! D-{dd}"] if nr and dd else []))
+        if k == "normal" and nr and dd and random.random() < 0.25:
+            return random.choice([f"다음은 {nr[2]}! D-{dd}", "다음 레이스 기다려진다"])
+        return None
+
+    def f1_break(self):
+        return bool(self.f1_st) and self.f1_st["kind"] == "break"
+
+    # --- 생일 케이크 ---
+    def cake_step(self, dt):
+        u = self.ui
+        if self.cake is None:
+            self.cake_check_t -= dt
+            if self.cake_check_t > 0:
+                return
+            self.cake_check_t = 30.0
+            today = datetime.date.today()
+            if self.racing_on or getattr(self, "clean_mode", False) or \
+                    self.settings.get("cake_day") == today.isoformat():
+                return
+            if not any(k == "birthday" for k, _n in events_today(today, self.bond)):
+                return
+            ground = [r.idx for r in self.race.runners if self.free[r.idx]["mode"] in ("idle", "walk", "look", "sit")
+                      and abs(self.free[r.idx]["y"] - self.ground_y) < 3 and not self.free[r.idx]["held"]
+                      and not (r.idx == self.race.player_idx and self.focus_on())]
+            if not ground:
+                return
+            bringer = max(ground, key=lambda i: self.aff(i) + random.uniform(0, 10))
+            cx = min(max(self.W * 0.5 + random.uniform(-200, 200) * u, 120 * u), self.W - 160 * u)
+            self.cake = {"by": bringer, "x": cx, "phase": "bring", "t": 0.0, "n": 0}
+            self.free[bringer].update({"mode": "carry", "t": 40.0})
+            self.chat(bringer, random.choice(["잠깐만! 가져올 게 있어", "다들 모여봐!", "오늘 무슨 날인지 알지?"]), 2.2)
+            self.settings["cake_day"] = today.isoformat()
+            self.persist()
+            return
+        ck = self.cake
+        c = self.c
+        if self.racing_on:
+            self.show(self.cake_item, False)
+            return
+        ck["t"] += dt
+        fb = self.free[ck["by"]]
+        if ck["phase"] == "bring":
+            if fb["mode"] != "carry" or ck["t"] > 40:
+                ck["phase"], ck["t"] = "party", 0.0           # 집혀 가면 그냥 그 자리에서 시작
+            else:
+                x = fb["x"] + fb["dir"] * 9 * self.scale
+                c.coords(self.cake_item, x, fb["y"] - self.sh * 0.42)
+                c.itemconfigure(self.cake_item, image=self.cake_imgs[int(ck["t"] * 6) % 2])
+                self.show(self.cake_item)
+                c.tag_raise(self.cake_item)
+                return
+        if ck["phase"] == "party":
+            c.coords(self.cake_item, ck["x"], self.ground_y)
+            lit = ck["t"] < 7.5
+            c.itemconfigure(self.cake_item, image=self.cake_imgs[int(ck["t"] * 6) % 2] if lit else self.cake_imgs[2])
+            self.show(self.cake_item)
+            c.tag_raise(self.cake_item)
+            if ck["n"] == 0:
+                ck["n"] = 1
+                if fb["mode"] == "carry":
+                    fb.update({"mode": "idle", "t": 1.0})
+                self.chat(ck["by"], "생일 축하해!!", 2.0, owner=True)
+                for r in self.race.runners:
+                    f = self.free[r.idx]
+                    if r.idx == self.race.player_idx and self.focus_on():
+                        continue
+                    if f["mode"] in ("idle", "walk", "look", "sit", "stretch", "watch") and not f["held"] and \
+                            abs(f["y"] - self.ground_y) < 3:
+                        off = random.choice([-1, 1]) * random.uniform(22, 90) * u
+                        f.update({"mode": "watch", "wx": ck["x"] + off, "wface": ck["x"], "wpose": "front_cheer",
+                                  "t": 24.0, "wlive": False, "wlines": []})
+            sing = [(1.5, "생일 축하합니다~♪"), (3.5, "생일 축하합니다~♪"), (5.5, "사랑하는 주인님의~♪"),
+                    (7.0, "생일 축하합니다~!!")]
+            if ck["n"] <= len(sing) and ck["t"] >= sing[ck["n"] - 1][0]:
+                singers = [r.idx for r in self.race.runners if self.free[r.idx]["mode"] == "watch"] or [ck["by"]]
+                self.chat(random.choice(singers), sing[ck["n"] - 1][1], 1.8)
+                ck["n"] += 1
+            if ck["t"] >= 7.5 and not ck.get("blown"):
+                ck["blown"] = True
+                self.chat(ck["by"], "후~!", 1.2)
+                self.play("pop")
+                for _ in range(40):
+                    self.spawn(ck["x"] + random.uniform(-20, 20) * u, self.ground_y - 30 * u,
+                               random.uniform(-160, 160) * u, random.uniform(-320, -120) * u, random.uniform(0.8, 1.4),
+                               random.choice(["#ff3b3b", "#ffd400", "#38b6ff", "#3fcf55", "#ff8fc7", "#ffffff"]), 500)
+            if ck["t"] >= 24:
+                eaters = [r.idx for r in self.race.runners if self.free[r.idx]["mode"] == "watch"] or [ck["by"]]
+                self.chat(random.choice(eaters), random.choice(["냠냠 케이크 맛있다!", "케이크 다 먹었다~", "한 조각 더!"]),
+                          2.2)
+                self.show(self.cake_item, False)
+                self.cake = None
 
     def toggle_feed(self):
         self.feed_mode = not self.feed_mode
@@ -5877,9 +6232,17 @@ class App:
             name, fr = "crouch", 0
         elif m in ("walk", "jog", "go", "to_climb"):
             name, fr = "run", int(f["anim"]) % 4
+        elif m in ("watch", "carry") and not f["held"]:
+            if m == "watch" and abs(f["x"] - f.get("wx", f["x"])) <= 2 * self.ui:
+                name = f.get("wpose", "back")
+                fr = int(t * 2.5 + r.idx) % 2 if name == "front_cheer" else 0
+            else:
+                name, fr = "run", int(f["anim"]) % 4
         elif m == "desk":
             race = self.race
-            if race.t - self.last_key_t < 0.35:
+            if f.get("sip_t", 0) > 0:
+                name, fr = "desk_sip", 0                       # 머그컵 한 모금
+            elif race.t - self.last_key_t < 0.35:
                 name, fr = "desk_type", int(t * 10) % 2         # 내가 키보드 치면 같이 타닥타닥
             elif race.t - self.last_mouse_t < 0.35:
                 name, fr = "desk_mouse", int(t * 6) % 2         # 마우스 움직이면 마우스질
@@ -6143,6 +6506,9 @@ class App:
                 self.show(it["img"])
             self.show(self.desk_item, False)
             self.show(self.chair_item, False)
+            self.show(self.mug_item, False)
+            self.show(self.tv_item, False)
+            self.show(self.cake_item, False)
             for gi in (self.garage_item, self.garage_sign, self.moon):
                 self.show(gi, False)
             self.draw_winter(dt)
@@ -6329,6 +6695,10 @@ class App:
             typing = race.t - self.last_key_t < 0.35
             c.itemconfigure(self.desk_item, image=self.desk_imgs[int(race.t * 4) % 2 if typing else 0])
             c.coords(self.chair_item, dx - 0.5 * s_, self.ground_y)
+            c.coords(self.mug_item, dx - self.sw / 2 + (15 + 13) * s_, self.ground_y - 8 * s_)
+            pf = self.free.get(race.player_idx, {})
+            self.show(self.mug_item, not (pf.get("mode") == "desk" and pf.get("sip_t", 0) > 0))
+            c.tag_raise(self.mug_item)
             self.show(self.desk_item)
             self.show(self.chair_item)
             c.tag_raise(self.chair_item)
@@ -6336,6 +6706,7 @@ class App:
         else:
             self.show(self.desk_item, False)
             self.show(self.chair_item, False)
+            self.show(self.mug_item, False)
         # 개러지
         self.door_t = max(0.0, self.door_t - dt)
         c.itemconfigure(self.garage_item, image=self.garage_imgs[1 if self.door_t > 0 else 0])
@@ -7499,6 +7870,7 @@ del "%~f0"
             self.update_poll(dt)
             self.poll_drag()
             self.feed_step(dt)
+            self.f1_step(dt)
             self.career_view_t = max(0.0, self.career_view_t - dt)
             self.bond_view_t = max(0.0, self.bond_view_t - dt)
             self.league_view_t = max(0.0, self.league_view_t - dt)
@@ -7533,7 +7905,8 @@ del "%~f0"
                         # (말 시작 시각, 대사) - 1위부터 차례로
                         self.podium_talk[idx] = (self.race.t + 1.2 + p * 2.6, random.choice(PODIUM_TALK[p]))
                     self.write_csv()
-                    self.league_record()
+                    if LEAGUE_ENABLED:
+                        self.league_record()
                     self.persist()
                 elif self.prev_state == Race.RESULTS and self.event_race:
                     self.event_race = False

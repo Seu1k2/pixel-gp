@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -3661,11 +3661,6 @@ class App:
             if f["mode"] == "home":
                 f["t"] -= dt
                 wake = (not self.night_hours() and f.get("night_stay")) or (not f.get("night_stay") and f["t"] <= 0)
-                if is_p and race.idle < 1 and race.energy > 12 and f["t"] < 28:
-                    wake = True                          # 내가 다시 컴퓨터 쓰면 메인 드라이버는 바로 나옴
-                    if not f.get("stay"):
-                        self.leave_garage(r.idx)
-                        continue
                 if wake and not f.get("stay") and random.random() < dt * 0.5:
                     self.leave_garage(r.idx)
                 continue
@@ -3738,39 +3733,12 @@ class App:
                 continue
             f["y"] = sup[2]
 
-            # 내 캐릭터: 입력하면 걷고 / 뛰고, 오래 쉬면 앉고 / 잔다
-            if is_p and race.energy > 12 and self.snack_in_reach(f):
-                pass        # 간식이 보이면 입력 중이어도 간식 먼저 (아래 special_modes가 처리)
-            elif is_p and race.energy > 12 and not f.get("stay") and f["mode"] not in (
-                    "land", "duo", "eat", "party", "to_snack", "climb", "to_climb", "go_home", "home",
-                    "slip", "dizzy", "follow", "react"):
-                if f["mode"] != "go":
-                    f["mode"] = "go"
-                spd = min(120.0, race.energy * 0.6) * u
-                f["x"] += f["dir"] * spd * dt
-                f["anim"] += dt * (3 + spd / (12 * u))
-                if f["x"] < 10 * u:
-                    f["dir"] = 1
-                elif f["x"] > self.W - 10 * u:
-                    f["dir"] = -1
-                f["t"] = 0.6
-                continue
+            # 배경화면 모드에선 메인 드라이버도 키보드·마우스에 반응하지 않고 다른 애들처럼 알아서 지냄
+            # (키보드·마우스를 따라 하는 건 집중 모드와 레이스에서만)
             if is_p and f["mode"] == "go":
                 f["mode"], f["t"] = "idle", 1.0
-            on_ground_p = abs(f["y"] - self.ground_y) < 3
-            if is_p and race.idle > 40 and self.night_hours() and self.settings["garage"] and on_ground_p \
-                    and not self.focus_on() \
-                    and not self.racing_on and f["mode"] not in ("home", "go_home", "land", "duo", "eat", "to_snack"):
-                # 밤에 오래 자리 비우면 메인 드라이버도 개러지로 자러 감
-                f["mode"], f["t"] = "go_home", 30
-                f["night_stay"] = True
-                self.chat(r.idx, random.choice(["주인님 안 오네... 자러 간다~", "나도 들어가서 잘게", "굿나잇~"]), 1.8)
-            elif is_p and race.idle > 40 and f["mode"] not in ("sleep", "land", "home", "go_home"):
-                f["mode"], f["t"] = "sleep", 9999
-            elif is_p and race.idle > 8 and f["mode"] in ("idle", "look", "walk", "jog", "stretch", "wave"):
-                f["mode"], f["t"] = "sit", 9999
-            elif is_p and race.idle < 1 and f["mode"] in ("sit", "sleep") and f["t"] > 1000:
-                f["mode"], f["t"] = "idle", 1.0
+            if is_p and f["mode"] in ("sit", "sleep") and f["t"] > 1000:
+                f["t"] = random.uniform(3, 8)              # 예전 버전에서 남은 '입력 기다리며 앉기' 정리
 
             if f.get("act"):
                 if f["mode"] != "idle" or f["held"]:
@@ -3881,9 +3849,9 @@ class App:
         else:
             pool += ["이 시간까지 안 자고 뭐해...", "제발 자...", "새벽 감성이다", "벌써 새벽이야!",
                      "우리도 졸려...", "내일의 너한테 미안하지 않아?"]
-        if recent_keys >= 6:
+        if recent_keys >= 6 and self.focus_on():
             pool += ["타자 소리 엄청나다 ㅋㅋ", "집중 모드 들어갔네!", "손가락 불나겠다"]
-        if self.race.idle > 120:
+        if self.race.idle > 120 and self.focus_on():
             pool += ["어디 갔어...?", "심심해~", "돌아와~"]
         if session_min > 120:
             pool += ["2시간 넘었어! 눈 좀 쉬자", "진짜 좀 쉬어"]
@@ -5031,7 +4999,7 @@ class App:
                     return True
         # 개러지로 (밤엔 자러, 낮엔 가끔 정비하러)
         on_ground = abs(f["y"] - self.ground_y) < 3 and self.settings["garage"]
-        if on_ground and idx != self.race.player_idx or (on_ground and self.race.idle > 60):
+        if on_ground:
             p = dt * (0.03 if self.night_hours() else 0.0025)
             if mood == "sleepy":
                 p *= 1.5

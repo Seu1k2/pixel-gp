@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.7.3"
+VERSION = "1.7.4"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -2545,13 +2545,7 @@ class App:
                                command=lambda t=t: self.transfer(t, free=True))
             m.add_cascade(label="데뷔 팀 고르기 (첫 레이스 전까지만)", menu=tm)
 
-        sm = tk.Menu(m, tearoff=0)
-        for k, name in STAT_NAMES.items():
-            v = cr["stats"][k]
-            ok = cr["sp"] > 0 and v < STAT_MAX
-            sm.add_command(label=f"{name}  {'■' * v}{'□' * (STAT_MAX - v)}  +1",
-                           command=lambda k=k: self.add_stat(k), state="normal" if ok else "disabled")
-        m.add_cascade(label=f"능력치 올리기 (포인트 {cr['sp']})", menu=sm)
+        m.add_command(label=f"능력치 올리기... (포인트 {cr['sp']})", command=self.open_stats)
 
         if clicked is not None:
             m.add_cascade(label=f"이 드라이버 꾸미기 ({self.drivers[clicked]['code']})",
@@ -2663,6 +2657,67 @@ class App:
             cr["stats"][k] += 1
             cr["sp"] -= 1
             self.persist()
+            self.play("pop")
+        self.refresh_stats_win()
+
+    STAT_DESC = {"pace": "직선에서 더 빨라져", "tyre": "타이어가 천천히 닳아", "start": "출발 반응이 빨라져"}
+
+    def open_stats(self):
+        """능력치 창: 창을 닫을 때까지 여러 번 올릴 수 있음 (메뉴처럼 바로 안 닫힘)"""
+        try:
+            if getattr(self, "stats_win", None) is not None:
+                self.stats_win.lift()
+                self.refresh_stats_win()
+                return
+        except Exception:
+            self.stats_win = None
+        w = tk.Toplevel(self.root)
+        self.stats_win = w
+        w.title("능력치 올리기")
+        w.attributes("-topmost", True)
+        w.resizable(False, False)
+        bg, fg = "#1b1d24", "#e9ecf2"
+        w.configure(bg=bg)
+        font = ("Malgun Gothic", 9)
+        bold = ("Malgun Gothic", 10, "bold")
+        self.stats_pts = tk.Label(w, text="", fg="#ffd84a", bg=bg, font=bold, anchor="w")
+        self.stats_pts.pack(fill="x", padx=12, pady=(10, 4))
+        self.stats_rows = {}
+        for k, name in STAT_NAMES.items():
+            row = tk.Frame(w, bg=bg)
+            row.pack(fill="x", padx=12, pady=3)
+            tk.Label(row, text=name, width=9, anchor="w", fg=fg, bg=bg, font=bold).pack(side="left")
+            bar = tk.Label(row, text="", fg="#5dff7a", bg=bg, font=("Consolas", 11), width=12, anchor="w")
+            bar.pack(side="left")
+            btn = tk.Button(row, text="+1", width=4, font=font, command=lambda k=k: self.add_stat(k))
+            btn.pack(side="left", padx=(6, 0))
+            tk.Label(w, text="   " + self.STAT_DESC.get(k, ""), fg="#8a93a3", bg=bg, font=font,
+                     anchor="w").pack(fill="x", padx=12)
+            self.stats_rows[k] = (bar, btn)
+
+        def close():
+            self.stats_win = None
+            try:
+                w.destroy()
+            except Exception:
+                pass
+        tk.Button(w, text="닫기", width=8, font=font, command=close).pack(pady=(10, 10))
+        w.protocol("WM_DELETE_WINDOW", close)
+        self.refresh_stats_win()
+
+    def refresh_stats_win(self):
+        w = getattr(self, "stats_win", None)
+        if w is None:
+            return
+        try:
+            cr = self.career
+            self.stats_pts.configure(text=f"남은 포인트: {cr['sp']}   (레벨 {cr.get('level', 1)})")
+            for k, (bar, btn) in self.stats_rows.items():
+                v = cr["stats"][k]
+                bar.configure(text=f"{'■' * v}{'□' * (STAT_MAX - v)} {v}")
+                btn.configure(state="normal" if cr["sp"] > 0 and v < STAT_MAX else "disabled")
+        except Exception:
+            self.stats_win = None
 
     def custom_menu(self, parent, idx):
         d = self.drivers[idx]
@@ -7368,6 +7423,7 @@ del "%~f0"
             if st != self.prev_state:
                 if st == Race.RESULTS:
                     self.build_podium()
+                    self.refresh_stats_win()             # 레벨 업으로 포인트가 늘었을 수 있음
                     pod = (self.race.last_result or {}).get("podium", [])
                     self.podium_talk = {}
                     for p, idx in enumerate(pod[:3]):

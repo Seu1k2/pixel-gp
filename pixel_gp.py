@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.7.4"
+VERSION = "1.8.0"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -120,6 +120,7 @@ DEFAULT_SETTINGS = {
     "update_url": "",             # 자동 업데이트 주소 (version.json)
     "csv": True,                  # 레이스 기록 CSV 저장
     "garage": True,               # 개러지 보이기
+    "focus": False,               # 집중 모드: 메인 드라이버가 왼쪽 아래 책상에서 컴퓨터
     "events": "보통",             # 랜덤 이벤트 빈도: 자주 / 보통 / 가끔 / 끄기
     "pit_spot": 0.93,             # 피트 위치 (한 바퀴 중 비율, 0.93 = 체커기 조금 앞)
 }
@@ -232,6 +233,27 @@ PHONE = [(13, 2, "b"), (13, 3, "b")]
 SNACK_CHEST = [(5, 10, "c"), (6, 10, "c"), (5, 11, "c"), (6, 11, "c"), (4, 11, "G"), (7, 11, "G")]
 SNACK_MOUTH = [(5, 6, "c"), (6, 6, "c"), (5, 7, "c"), (6, 7, "c"), (4, 7, "G"), (7, 7, "G")]
 
+# 집중 모드 책상 / 의자 (오리지널 픽셀)
+DESK_ROWS = [
+    ["....OOOOOOOO..", "....OBBBBBBO..", "....OBLLLBBO..", "....OBBLLLBO..", "....OBLLBBBO..",
+     "....OBBBBBBO..", "....OOOOOOOO..", "......OkkO....", "OkkkkkkkkO.mm.", "OWWWWWWWWWWWWO",
+     "OwwwwwwwwwwwwO", ".OO........OO.", ".Od........dO.", ".Od........dO.", ".Od........dO.",
+     ".Od........dO.", ".OO........OO."],
+    ["....OOOOOOOO..", "....OBBBBBBO..", "....OBLLBBBO..", "....OBLLLLBO..", "....OBBBLLBO..",
+     "....OBLBBBBO..", "....OOOOOOOO..", "......OkkO....", "OkkkkkkkkO.mm.", "OWWWWWWWWWWWWO",
+     "OwwwwwwwwwwwwO", ".OO........OO.", ".Od........dO.", ".Od........dO.", ".Od........dO.",
+     ".Od........dO.", ".OO........OO."],
+]
+DESK_PAL = {"O": "#15171d", "B": "#1e5fbf", "L": "#9fd3ff", "k": "#5b6472", "m": "#c9ced8",
+            "W": "#a0683a", "w": "#7d4f2b", "d": "#3a2a1e"}
+CHAIR_ROWS = ["OccccccO", ".OOccOO.", "...OO...", "..OccO..", ".OO..OO."]
+CHAIR_PAL = {"O": "#15171d", "c": "#3a3d46"}
+CHAIR_RAISE = 4       # 의자에 앉으면 몸이 올라가는 높이 (픽셀)
+# 책상 포즈 팔 (앉은 자세에서 앞으로 뻗어 키보드/마우스)
+ARM_DESK = [(9, 13, "S"), (10, 13, "S"), (11, 13, "G")]
+ARM_TYPE_UP = [(9, 13, "S"), (10, 12, "S"), (11, 12, "G")]
+ARM_MOUSE_R = [(9, 13, "S"), (10, 13, "S"), (11, 13, "S"), (12, 13, "G")]
+
 CW = CH = 20          # 스프라이트 캔버스 (픽셀)
 OX, OY = 4, 3         # 12x17 몸을 놓는 위치
 
@@ -336,6 +358,11 @@ def build_poses(light=False, pattern="stripes", suit_pattern="basic"):
         "bent": [compose(crouch_rows, 0, lo + [(3, 15, "G"), (8, 15, "G")]),
                  compose(crouch_rows, 1, lo + [(3, 15, "G"), (8, 15, "G")])],
         "sit": [compose(sit_rows, 0, lo)],
+        "desk_idle": [with_arms(compose(sit_rows, 0, lo), ARM_DESK)],
+        "desk_type": [with_arms(compose(sit_rows, 0, lo), ARM_DESK),
+                      with_arms(compose(sit_rows, 0, lo), ARM_TYPE_UP)],
+        "desk_mouse": [with_arms(compose(sit_rows, 0, lo), ARM_DESK),
+                       with_arms(compose(sit_rows, 0, lo), ARM_MOUSE_R)],
         "wave": [with_arms(compose(stand_rows, 0, lo), ARM_V_RIGHT),
                  with_arms(compose(stand_rows, 0, lo), ARM_WAVE2_RIGHT)],
         "celebrate": [with_arms(compose(up_rows, 0, lo), both_up),
@@ -2198,6 +2225,9 @@ class App:
         self.dizzy = {}
         self.mood = {}
         self.snacks = []
+        self.last_key_t = -99.0
+        self.last_mouse_t = -99.0
+        self.focus_talk_t = random.uniform(40, 80)
         self.feed_mode = False
         self.feed_prev_btn = True
         self.feed_cd = 0.0
@@ -2335,6 +2365,12 @@ class App:
         self.garage_imgs = [self.grid_to_image([list(r) for r in GARAGE], gp, gs),
                             self.grid_to_image([list(r) for r in GARAGE_OPEN], gp, gs)]
         self.garage_size = (len(GARAGE[0]) * gs, len(GARAGE) * gs)
+        dp = dict(FIXED)
+        dp.update(DESK_PAL)
+        self.desk_imgs = [self.grid_to_image([list(r) for r in rows], dp, s) for rows in DESK_ROWS]
+        cp = dict(FIXED)
+        cp.update(CHAIR_PAL)
+        self.chair_img = self.grid_to_image([list(r) for r in CHAIR_ROWS], cp, s)
         self.snack_imgs = {}
         for k, (_n, rows, pal) in SNACKS.items():
             p = dict(FIXED)
@@ -2445,6 +2481,8 @@ class App:
             c.tag_bind(it, "<Button-3>", lambda e: self.open_menu(e, None))
         self.moon = c.create_oval(0, 0, 0, 0, fill="#fff3b0", outline="#e8d27a", state=hidden)
         # 겨울: 눈송이 / 창 위에 쌓인 눈
+        self.desk_item = c.create_image(-200, 0, image=self.desk_imgs[0], anchor="sw", state=hidden)
+        self.chair_item = c.create_image(-200, 0, image=self.chair_img, anchor="s", state=hidden)
         k0 = next(iter(SNACKS))
         self.feed_icon = c.create_image(-100, -100, image=self.snack_imgs[k0], anchor="s", state=hidden)
         self.feed_txt = c.create_text(-100, -100, text="클릭 = 간식 · Esc 끄기", anchor="n", fill="#ffe27a",
@@ -2572,6 +2610,9 @@ class App:
             m.insert_command(0, label=f"★ 이벤트 레이스 참가! (XP 2배, {left}초 남음)", command=self.join_event_race)
         m.add_command(label="애정도 · 관계 · 기분 보기", command=self.show_bond)
         m.add_command(label="이벤트 도감", command=self.show_dex)
+        m.add_command(label="집중 모드 끄기" if self.settings.get("focus") else
+                      "집중 모드 켜기 (메인 드라이버가 책상에서 컴퓨터)", command=self.toggle_focus,
+                      state="disabled" if self.racing_on else "normal")
         if self.settings["garage"]:
             m.add_command(label="모두 개러지로 들여보내기 (화면 정리)", command=self.send_everyone_home)
             m.add_command(label="개러지에서 모두 나오기", command=self.call_everyone_out)
@@ -3600,6 +3641,23 @@ class App:
                 f["anim"] += dt * 8
                 continue
             is_p = r.idx == race.player_idx
+            if is_p and self.focus_on() and not f.get("stay") and \
+                    f["mode"] not in ("home", "go_home", "fall", "jump", "dizzy", "duo", "land"):
+                if abs(f["y"] - self.ground_y) > 3:
+                    # 창 위에 있으면 뛰어내려서 책상으로
+                    f.update({"mode": "fall", "vy": -150 * u, "vx": (1 if self.desk_x > f["x"] else -1) * 90 * u})
+                elif abs(f["x"] - self.desk_x) > 2 * u:
+                    f["mode"], f["t"] = "to_desk", 5.0
+                    f["anim"] += dt * 7
+                    self._walk_to(f, self.desk_x, 110 * u, dt)
+                    continue
+                else:
+                    f["x"], f["dir"] = self.desk_x, 1
+                    if f["mode"] != "desk":
+                        f["mode"], f["t"] = "desk", 1.0
+                        self.chat(r.idx, random.choice(["집중 모드 ON!", "자 일해볼까", "책상 앞에 착석!"]), 1.6)
+                    self.focus_step(r, f, dt)
+                    continue
             if f["mode"] == "home":
                 f["t"] -= dt
                 wake = (not self.night_hours() and f.get("night_stay")) or (not f.get("night_stay") and f["t"] <= 0)
@@ -3701,6 +3759,7 @@ class App:
                 f["mode"], f["t"] = "idle", 1.0
             on_ground_p = abs(f["y"] - self.ground_y) < 3
             if is_p and race.idle > 40 and self.night_hours() and self.settings["garage"] and on_ground_p \
+                    and not self.focus_on() \
                     and not self.racing_on and f["mode"] not in ("home", "go_home", "land", "duo", "eat", "to_snack"):
                 # 밤에 오래 자리 비우면 메인 드라이버도 개러지로 자러 감
                 f["mode"], f["t"] = "go_home", 30
@@ -5026,6 +5085,51 @@ class App:
         return False
 
     # --- 간식 ---
+    FOCUS_TYPE = ["타닥타닥", "코딩 중...", "이 버그 뭐지?", "보고서 쓰는 중", "집중 집중!", "오타 났다 ㅋㅋ",
+                  "손가락 불난다", "저장했지? Ctrl+S!"]
+    FOCUS_MOUSE = ["클릭 클릭", "뭐 찾는 중~", "스크롤 내리는 중", "어디 있더라...", "드래그 드래그"]
+    FOCUS_IDLE = ["주인님 어디 갔지?", "잠깐 쉬는 중", "모니터 멍...", "커피 마시고 싶다", "기지개 한 번 켤까"]
+
+    @property
+    def desk_x(self):
+        return 34 * self.ui
+
+    def focus_on(self):
+        return bool(self.settings.get("focus")) and not self.racing_on
+
+    def toggle_focus(self):
+        self.settings["focus"] = not self.settings.get("focus")
+        p = self.race.player_idx
+        f = self.free.get(p) if isinstance(self.free, dict) else None
+        if self.settings["focus"]:
+            for d in [d for d in self.duos if p in (d["a"], d["b"])]:
+                self.end_duo(d)
+            for g in [g for g in self.groups if p in g.get("m", [])]:
+                self.end_group(g)
+            if f is not None and f["mode"] == "home":
+                self.leave_garage(p, call=True)
+        elif f is not None and f["mode"] in ("desk", "to_desk"):
+            f["mode"], f["t"] = "idle", 1.0
+            self.chat(p, random.choice(["집중 끝! 놀자~", "휴 다 했다", "자유다!"]), 1.6)
+        self.persist()
+
+    def focus_step(self, r, f, dt):
+        """책상에서: 내가 치는 대로 타닥타닥, 마우스 움직이면 마우스질, 오래 비우면 꾸벅꾸벅"""
+        u = self.ui
+        race = self.race
+        if race.idle > 40 and random.random() < dt * 0.8:
+            self.spawn_text(f["x"] + 4 * u, f["y"] - self.sh * 0.8, "z", random.uniform(5, 15) * u, -25 * u, 2.0)
+        self.focus_talk_t -= dt
+        if self.focus_talk_t <= 0 and f["chat_t"] <= 0 and self.settings.get("solo") != "끄기":
+            self.focus_talk_t = random.uniform(45, 90)
+            if race.t - self.last_key_t < 3:
+                pool = self.FOCUS_TYPE
+            elif race.t - self.last_mouse_t < 3:
+                pool = self.FOCUS_MOUSE
+            else:
+                pool = self.FOCUS_IDLE
+            self.chat(r.idx, random.choice(pool), 2.2)
+
     def toggle_feed(self):
         self.feed_mode = not self.feed_mode
         self.feed_idle = 0.0
@@ -5805,6 +5909,16 @@ class App:
             name, fr = "crouch", 0
         elif m in ("walk", "jog", "go", "to_climb"):
             name, fr = "run", int(f["anim"]) % 4
+        elif m == "desk":
+            race = self.race
+            if race.t - self.last_key_t < 0.35:
+                name, fr = "desk_type", int(t * 10) % 2         # 내가 키보드 치면 같이 타닥타닥
+            elif race.t - self.last_mouse_t < 0.35:
+                name, fr = "desk_mouse", int(t * 6) % 2         # 마우스 움직이면 마우스질
+            else:
+                name, fr = "desk_idle", 0
+        elif m == "to_desk":
+            name, fr = "run", int(f["anim"]) % 4
         elif m == "climb":
             name, fr = "back_climb", int(f["anim"]) % 2
         elif self.wave_t.get(r.idx, 0) > 0:
@@ -5859,8 +5973,10 @@ class App:
             dist = math.hypot(cur[0] - self.last_cursor[0], cur[1] - self.last_cursor[1])
             if dist > 0.5:
                 self.race.add_input(mouse_dist=dist / self.ui)
+                self.last_mouse_t = self.race.t
             else:
                 self.race.add_input(keys=1)
+                self.last_key_t = self.race.t
             self.last_tick = tick
         self.last_cursor = cur
 
@@ -6057,6 +6173,8 @@ class App:
                 self.show(it["tail"], False)
                 self.show(it["ptr"], False)
                 self.show(it["img"])
+            self.show(self.desk_item, False)
+            self.show(self.chair_item, False)
             for gi in (self.garage_item, self.garage_sign, self.moon):
                 self.show(gi, False)
             self.draw_winter(dt)
@@ -6235,6 +6353,21 @@ class App:
         for it in self.R:
             self.show(it["car"], False)
         bubbles = []
+        # 집중 모드 책상
+        if self.focus_on():
+            s_ = self.scale
+            dx = self.desk_x
+            c.coords(self.desk_item, dx - self.sw / 2 + 15 * s_, self.ground_y)
+            typing = race.t - self.last_key_t < 0.35
+            c.itemconfigure(self.desk_item, image=self.desk_imgs[int(race.t * 4) % 2 if typing else 0])
+            c.coords(self.chair_item, dx - 0.5 * s_, self.ground_y)
+            self.show(self.desk_item)
+            self.show(self.chair_item)
+            c.tag_raise(self.chair_item)
+            c.tag_raise(self.desk_item)
+        else:
+            self.show(self.desk_item, False)
+            self.show(self.chair_item, False)
         # 개러지
         self.door_t = max(0.0, self.door_t - dt)
         c.itemconfigure(self.garage_item, image=self.garage_imgs[1 if self.door_t > 0 else 0])
@@ -6268,6 +6401,8 @@ class App:
             if f["held"] and self.drag and self.drag.get("idx") == r.idx:
                 x, y = self.held_xy(self.drag["mx"], self.drag["my"])
             pose, fr = self.free_pose(r)
+            if f["mode"] == "desk" and not f["held"]:
+                y -= CHAIR_RAISE * self.scale                    # 의자 위에 앉음
             frames = self.sprites[r.idx][pose]
             c.itemconfigure(it["img"], image=frames[fr % len(frames)])
             c.coords(it["img"], x, y)

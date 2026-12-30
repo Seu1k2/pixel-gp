@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -3991,11 +3991,43 @@ class App:
         for b in (25, 21):
             items.append(c.create_oval(x - 0.8 * u, gy - (b + 0.8) * u, x + 0.8 * u, gy - (b - 0.8) * u,
                                        fill="#15171d", outline=""))
-        self.snowmen.append({"x": x, "items": items})
+        sm = {"x": x, "gy": gy, "items": items}
+        for it in items:                                   # 클릭하면 와장창
+            c.tag_bind(it, "<ButtonPress-1>", lambda e, sm=sm: self.smash_snowman(sm))
+        self.snowmen.append(sm)
         while len(self.snowmen) > 4:
             old = self.snowmen.pop(0)
             for it in old["items"]:
                 c.delete(it)
+
+    SMASH_SAD = ["내 눈사람!!", "으아앙 부서졌어", "누가 그랬어?!", "열심히 만들었는데...", "눈사람 살려내!"]
+    SMASH_FUN = ["ㅋㅋㅋㅋ 와장창", "산산조각 났다 ㅋㅋ", "당근 날아갔어!", "다시 만들자!", "펀치 세다..."]
+
+    def smash_snowman(self, sm):
+        """눈사람 클릭 → 눈덩이가 사방으로 튀고 부서짐"""
+        if sm not in self.snowmen:
+            return
+        c, u = self.c, self.ui
+        x, gy = sm["x"], sm["gy"]
+        for rad, cy in ((9, 9), (6.5, 23), (4.5, 33)):
+            for _ in range(int(rad * 2.2)):
+                self.spawn(x + random.uniform(-rad, rad) * u, gy - cy * u,
+                           random.uniform(-140, 140) * u, random.uniform(-260, -60) * u,
+                           random.uniform(0.5, 0.9), random.choice(["#ffffff", "#eef4ff", "#c8d4e6"]), 900)
+        for col in ("#ff7a00", "#15171d", "#15171d"):     # 당근 코, 단추
+            self.spawn(x, gy - 30 * u, random.uniform(-120, 120) * u, random.uniform(-280, -160) * u,
+                       0.9, col, 900)
+        for it in sm["items"]:
+            c.delete(it)
+        self.snowmen.remove(sm)
+        self.play("thud")
+        # 근처 애들 반응: 한 명은 속상, 나머지는 웃음
+        near = sorted((abs(self.free[r.idx]["x"] - x), r.idx) for r in self.race.runners
+                      if not self.free[r.idx]["held"] and abs(self.free[r.idx]["y"] - gy) < 40 * u
+                      and abs(self.free[r.idx]["x"] - x) < 220 * u)
+        for k, (_d, idx) in enumerate(near[:3]):
+            if self.free[idx]["chat_t"] <= 0 or k == 0:
+                self.chat(idx, random.choice(self.SMASH_SAD if k == 0 else self.SMASH_FUN), 2.2)
 
     def _walk_to(self, f, tx, speed, dt):
         if abs(tx - f["x"]) <= speed * dt:
@@ -4974,6 +5006,8 @@ class App:
         hit = set(c.find_overlapping(x - 2, y - 2, x + 2, y + 2) or ())
         if any(self.R[r.idx]["img"] in hit for r in self.race.runners):
             return
+        if any(it in hit for sm in self.snowmen for it in sm["items"]):
+            return                                     # 눈사람 부수는 클릭
         live = [sn for sn in self.snacks if not sn.get("gone") and sn["kind"] != "crate"]
         if len(live) >= 25:
             live[0]["gone"] = True                     # 너무 많으면 제일 오래된 것부터 치움

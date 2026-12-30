@@ -1,6 +1,6 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "py_url": "https://raw.githubusercontent.com/Seu1k2/pixel-gp/main/pixel_gp.py",
   "exe_url": "https://github.com/Seu1k2/pixel-gp/releases/latest/download/PixelGP.exe",
-  "notes": "내리는 눈·창 위 눈 없앰, 간식 주기 모드(클릭한 곳에 간식) 추가"
+  "notes": "눈사람을 클릭하면 부서져"
 }

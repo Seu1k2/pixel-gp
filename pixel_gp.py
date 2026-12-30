@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.10.3"
+VERSION = "1.10.4"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -5077,6 +5077,9 @@ class App:
             if self.events and self.bond.get("celebrated") != stamp:
                 self.bond["celebrated"] = stamp
                 self.party_t = 3.0          # 잠깐 뒤에 다 같이 축하
+                self.persist()              # 바로 저장: 껐다 켜도 같은 날 파티가 또 터지지 않게
+            # 1분마다 자동 저장 (창을 그냥 닫거나 꺼져도 애정도·배고픔·기념일 기록이 남게)
+            self.persist()
         if getattr(self, "party_t", 0) > 0:
             self.party_t -= dt
             if self.party_t <= 0:

@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.7.2"
+VERSION = "1.7.3"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -3548,6 +3548,11 @@ class App:
             if f["mode"] == "home":
                 f["t"] -= dt
                 wake = (not self.night_hours() and f.get("night_stay")) or (not f.get("night_stay") and f["t"] <= 0)
+                if is_p and race.idle < 1 and race.energy > 12 and f["t"] < 28:
+                    wake = True                          # 내가 다시 컴퓨터 쓰면 메인 드라이버는 바로 나옴
+                    if not f.get("stay"):
+                        self.leave_garage(r.idx)
+                        continue
                 if wake and not f.get("stay") and random.random() < dt * 0.5:
                     self.leave_garage(r.idx)
                 continue
@@ -3623,7 +3628,7 @@ class App:
             # 내 캐릭터: 입력하면 걷고 / 뛰고, 오래 쉬면 앉고 / 잔다
             if is_p and race.energy > 12 and self.snack_in_reach(f):
                 pass        # 간식이 보이면 입력 중이어도 간식 먼저 (아래 special_modes가 처리)
-            elif is_p and race.energy > 12 and f["mode"] not in (
+            elif is_p and race.energy > 12 and not f.get("stay") and f["mode"] not in (
                     "land", "duo", "eat", "party", "to_snack", "climb", "to_climb", "go_home", "home",
                     "slip", "dizzy", "follow", "react"):
                 if f["mode"] != "go":
@@ -3639,7 +3644,14 @@ class App:
                 continue
             if is_p and f["mode"] == "go":
                 f["mode"], f["t"] = "idle", 1.0
-            if is_p and race.idle > 40 and f["mode"] not in ("sleep", "land"):
+            on_ground_p = abs(f["y"] - self.ground_y) < 3
+            if is_p and race.idle > 40 and self.night_hours() and self.settings["garage"] and on_ground_p \
+                    and not self.racing_on and f["mode"] not in ("home", "go_home", "land", "duo", "eat", "to_snack"):
+                # 밤에 오래 자리 비우면 메인 드라이버도 개러지로 자러 감
+                f["mode"], f["t"] = "go_home", 30
+                f["night_stay"] = True
+                self.chat(r.idx, random.choice(["주인님 안 오네... 자러 간다~", "나도 들어가서 잘게", "굿나잇~"]), 1.8)
+            elif is_p and race.idle > 40 and f["mode"] not in ("sleep", "land", "home", "go_home"):
                 f["mode"], f["t"] = "sleep", 9999
             elif is_p and race.idle > 8 and f["mode"] in ("idle", "look", "walk", "jog", "stretch", "wave"):
                 f["mode"], f["t"] = "sit", 9999

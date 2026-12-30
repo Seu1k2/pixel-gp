@@ -1,6 +1,6 @@
 {
-  "version": "1.7.2",
+  "version": "1.7.3",
   "py_url": "https://raw.githubusercontent.com/Seu1k2/pixel-gp/main/pixel_gp.py",
   "exe_url": "https://github.com/Seu1k2/pixel-gp/releases/latest/download/PixelGP.exe",
-  "notes": "목도리 꼬리가 몸에서 떨어져 떠 보이던 문제 수정"
+  "notes": "메인 드라이버도 개러지에 들어가게 수정"
 }

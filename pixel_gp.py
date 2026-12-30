@@ -57,7 +57,7 @@ except ImportError:  # 테스트 환경용
 # ---------------------------------------------------------------------------
 # 설정
 # ---------------------------------------------------------------------------
-VERSION = "1.10.0"
+VERSION = "1.10.1"
 FPS = 30
 SPRITE_SCALE = 2             # 캐릭터 크기 (2 = 작게, 3 = 예전 크기)
 RACE_BAND = 200              # 레이스 때 쓰는 화면 아래 띠 높이 (96dpi 기준)
@@ -5053,13 +5053,14 @@ class App:
         if self.events:
             self.confetti_t = getattr(self, "confetti_t", 20.0) - dt
             if self.confetti_t <= 0:
-                self.confetti_t = random.uniform(25, 45)
+                self.confetti_t = random.uniform(120, 240)     # 기념일 꽃가루는 2~4분에 한 번만
                 self.confetti(18)
 
     def start_party(self):
         if not self.events:
             return
         key, name = self.events[0]
+        self.notify(f"★ 오늘은 {name}! 다 같이 축하하는 날")   # 무슨 날인지 화면에 알려줌
         for r in self.race.runners:
             f = self.free[r.idx]
             if f["held"] or f.get("stay") or f["mode"] in ("fall", "jump", "climb", "home", "duo"):

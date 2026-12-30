@@ -1,6 +1,6 @@
 {
-  "version": "1.10.0",
+  "version": "1.10.1",
   "py_url": "https://raw.githubusercontent.com/Seu1k2/pixel-gp/main/pixel_gp.py",
   "exe_url": "https://github.com/Seu1k2/pixel-gp/releases/latest/download/PixelGP.exe",
-  "notes": "메뉴·설정 창 정리 (탭), 커서 반응·F1 연동 끄기 설정 추가"
+  "notes": "기념일 파티 때 무슨 날인지 알려주고 꽃가루 빈도 줄임"
 }
